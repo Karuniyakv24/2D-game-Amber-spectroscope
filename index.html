@@ -180,21 +180,36 @@
       box-shadow: 0 0 8px rgba(255, 195, 65, 0.8);
     }
 
-    /* Center title plaque for the game screen */
-    .title-overlay {
+    /* Center main menu overlay */
+    .menu-overlay {
       position: absolute;
       inset: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
-      padding-top: clamp(72px, 11vh, 112px);
+      justify-content: center;
+      gap: 28px;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 45%, rgba(16, 8, 2, 0.12) 0%, rgba(8, 4, 1, 0.62) 100%);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+      z-index: 10;
+    }
+
+    .menu-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
       pointer-events: none;
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       text-align: center;
     }
 
     .game-title {
-      font-size: clamp(1.85rem, 4.8vw, 3.6rem);
+      font-size: clamp(2rem, 5.2vw, 3.85rem);
       font-weight: 700;
       letter-spacing: 0.24em;
       text-transform: uppercase;
@@ -202,21 +217,21 @@
       background: linear-gradient(180deg, #fff6cc 0%, #ffd36b 45%, #d97706 88%, #8f3f04 100%);
       -webkit-background-clip: text;
       background-clip: text;
-      filter: drop-shadow(0 4px 18px rgba(245, 158, 11, 0.42)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.92));
+      filter: drop-shadow(0 4px 20px rgba(245, 158, 11, 0.48)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.94));
     }
 
     .title-divider {
       display: flex;
       align-items: center;
       gap: 12px;
-      margin: 10px 0 8px;
-      width: min(360px, 68vw);
+      margin: 12px 0 8px;
+      width: min(380px, 72vw);
     }
 
     .divider-line {
       flex: 1;
       height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 210, 102, 0.65), transparent);
+      background: linear-gradient(90deg, transparent, rgba(255, 210, 102, 0.68), transparent);
     }
 
     .divider-diamond {
@@ -229,11 +244,230 @@
 
     .game-tagline {
       font-family: "Segoe UI", system-ui, sans-serif;
-      font-size: clamp(0.68rem, 1.25vw, 0.84rem);
+      font-size: clamp(0.68rem, 1.25vw, 0.85rem);
       letter-spacing: 0.34em;
       text-transform: uppercase;
-      color: rgba(255, 224, 150, 0.72);
+      color: rgba(255, 224, 150, 0.78);
       text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+    }
+
+    .menu-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: min(290px, 82vw);
+    }
+
+    .menu-btn {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 22px;
+      border-radius: 6px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #ffeab3;
+      background: linear-gradient(180deg, rgba(46, 26, 10, 0.84), rgba(22, 12, 4, 0.9));
+      border: 1px solid rgba(245, 179, 66, 0.38);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 226, 145, 0.16);
+      backdrop-filter: blur(5px);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, filter 0.2s ease;
+    }
+
+    .menu-btn:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 214, 105, 0.78);
+      box-shadow: 0 10px 26px rgba(245, 158, 11, 0.28), inset 0 1px 0 rgba(255, 238, 180, 0.35);
+      filter: brightness(1.08);
+    }
+
+    .menu-btn:active {
+      transform: translateY(0);
+    }
+
+    .menu-btn.primary {
+      color: #fff8df;
+      background: linear-gradient(180deg, rgba(190, 104, 12, 0.92), rgba(102, 50, 6, 0.96));
+      border-color: rgba(255, 220, 118, 0.78);
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.38), inset 0 1px 0 rgba(255, 244, 198, 0.5);
+    }
+
+    .menu-btn.primary:hover {
+      box-shadow: 0 0 34px rgba(255, 195, 65, 0.62), inset 0 1px 0 rgba(255, 248, 214, 0.75);
+    }
+
+    /* Modals for How to Play & Level Selection */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(5, 3, 1, 0.72);
+      backdrop-filter: blur(5px);
+      z-index: 20;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-card {
+      width: min(460px, 92vw);
+      padding: 26px 28px;
+      border-radius: 10px;
+      background: linear-gradient(160deg, rgba(34, 19, 8, 0.96), rgba(15, 8, 3, 0.98));
+      border: 1px solid rgba(255, 200, 92, 0.45);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 30px rgba(245, 158, 11, 0.12);
+      color: var(--text-soft);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(245, 179, 66, 0.22);
+    }
+
+    .modal-title {
+      font-size: 1.15rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--amber-bright);
+    }
+
+    .close-btn {
+      cursor: pointer;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid rgba(245, 179, 66, 0.35);
+      background: rgba(18, 10, 4, 0.8);
+      color: var(--amber-bright);
+      font-size: 1rem;
+      line-height: 1;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .close-btn:hover {
+      background: rgba(168, 92, 12, 0.5);
+      border-color: var(--amber-bright);
+    }
+
+    .modal-body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.88rem;
+      line-height: 1.6;
+      color: rgba(255, 232, 176, 0.84);
+    }
+
+    .how-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .how-list li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .how-gem {
+      color: var(--amber-gold);
+      font-size: 0.78rem;
+      margin-top: 3px;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 6px;
+    }
+
+    .level-card {
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 14px 10px;
+      border-radius: 8px;
+      background: rgba(22, 12, 4, 0.85);
+      border: 1px solid rgba(245, 179, 66, 0.3);
+      color: var(--amber-bright);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .level-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--amber-bright);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.28);
+    }
+
+    .level-card.selected {
+      border-color: #ffe699;
+      background: linear-gradient(180deg, rgba(110, 56, 8, 0.72), rgba(38, 19, 6, 0.92));
+      box-shadow: 0 0 20px rgba(255, 195, 65, 0.3);
+    }
+
+    .level-num {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .level-name {
+      font-size: 0.66rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .menu-return-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-soft);
+      background: rgba(18, 10, 4, 0.72);
+      border: 1px solid rgba(245, 179, 66, 0.3);
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .menu-return-btn:hover {
+      border-color: var(--amber-bright);
+      color: var(--amber-bright);
+    }
+
+    .hud-layer {
+      transition: opacity 0.4s ease;
+    }
+
+    .hud-layer.dimmed {
+      opacity: 0;
+      pointer-events: none;
     }
 
     .hud-bottom {
@@ -309,21 +543,87 @@
     <div class="corner-bracket corner-bl"></div>
     <div class="corner-bracket corner-br"></div>
 
-    <div class="title-overlay" id="titleOverlay">
-      <h1 class="game-title">Amber Spectroscope</h1>
-      <div class="title-divider">
-        <span class="divider-line"></span>
-        <span class="divider-diamond"></span>
-        <span class="divider-line"></span>
+    <!-- Main Menu Overlay -->
+    <div class="menu-overlay" id="menuOverlay">
+      <div class="title-block">
+        <h1 class="game-title">Amber Spectroscope</h1>
+        <div class="title-divider">
+          <span class="divider-line"></span>
+          <span class="divider-diamond"></span>
+          <span class="divider-line"></span>
+        </div>
+        <p class="game-tagline">Refract &middot; Awaken &middot; Uncover</p>
       </div>
-      <p class="game-tagline">Refract &middot; Awaken &middot; Uncover</p>
+
+      <nav class="menu-buttons" aria-label="Main Menu">
+        <button class="menu-btn primary" id="startGameBtn" type="button">
+          <span>&#9670;</span>
+          <span>Start Game</span>
+        </button>
+        <button class="menu-btn" id="howToPlayBtn" type="button">
+          <span>?</span>
+          <span>How to Play</span>
+        </button>
+        <button class="menu-btn" id="levelSelectBtn" type="button">
+          <span>&#9638;</span>
+          <span>Level Selection</span>
+        </button>
+        <button class="menu-btn" id="soundToggleBtn" type="button" aria-pressed="true">
+          <span id="soundIcon">&#128266;</span>
+          <span id="soundLabel">Sound: On</span>
+        </button>
+      </nav>
     </div>
 
-    <div class="hud-layer">
+    <!-- How to Play Modal -->
+    <div class="modal-backdrop" id="howToPlayModal" role="dialog" aria-modal="true" aria-labelledby="howToPlayTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="howToPlayTitle">How to Play</h2>
+          <button class="close-btn" data-close="howToPlayModal" type="button" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <ul class="how-list">
+            <li><span class="how-gem">&#9670;</span><span>Move your cursor across the cavern to cast light and inspect ancient runes and crystal formations.</span></li>
+            <li><span class="how-gem">&#9670;</span><span>Select a chamber from <strong>Level Selection</strong> and press <strong>Start Game</strong> to enter the vault.</span></li>
+            <li><span class="how-gem">&#9670;</span><span>Use <strong>Attune Prism</strong> to pulse energy through the fossilized amber spectroscope.</span></li>
+            <li><span class="how-gem">&#9670;</span><span>Toggle atmospheric chimes anytime with the <strong>Sound On/Off</strong> button.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Selection Modal -->
+    <div class="modal-backdrop" id="levelSelectModal" role="dialog" aria-modal="true" aria-labelledby="levelSelectTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="levelSelectTitle">Level Selection</h2>
+          <button class="close-btn" data-close="levelSelectModal" type="button" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="level-grid">
+            <button class="level-card selected" data-chamber="Chamber I" data-name="The Fossilized Vault" type="button">
+              <span class="level-num">I</span>
+              <span class="level-name">Fossilized Vault</span>
+            </button>
+            <button class="level-card" data-chamber="Chamber II" data-name="Hall of Refraction" type="button">
+              <span class="level-num">II</span>
+              <span class="level-name">Hall of Refraction</span>
+            </button>
+            <button class="level-card" data-chamber="Chamber III" data-name="Sanctum of Amber" type="button">
+              <span class="level-num">III</span>
+              <span class="level-name">Sanctum of Amber</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-layer dimmed" id="hudLayer">
       <div class="hud-top">
         <div class="crest-panel">
-          <span class="chamber-label">Chamber I</span>
-          <span class="chamber-name">The Fossilized Vault</span>
+          <span class="chamber-label" id="hudChamberLabel">Chamber I</span>
+          <span class="chamber-name" id="hudChamberName">The Fossilized Vault</span>
         </div>
 
         <div class="hud-meters">
@@ -339,7 +639,7 @@
       </div>
 
       <div class="hud-bottom" id="hudBottom">
-        <span class="hint-pill">Move cursor to illuminate the ancient cavern</span>
+        <button class="menu-return-btn" id="backToMenuBtn" type="button">&larr; Main Menu</button>
         <button class="relic-btn" id="pulseBtn" type="button">
           <span>&#9670;</span>
           <span>Attune Prism</span>
@@ -355,6 +655,46 @@
       const canvas = document.getElementById("gameCanvas");
       const ctx = canvas.getContext("2d");
       const pulseBtn = document.getElementById("pulseBtn");
+      const menuOverlay = document.getElementById("menuOverlay");
+      const hudLayer = document.getElementById("hudLayer");
+      const startGameBtn = document.getElementById("startGameBtn");
+      const howToPlayBtn = document.getElementById("howToPlayBtn");
+      const levelSelectBtn = document.getElementById("levelSelectBtn");
+      const soundToggleBtn = document.getElementById("soundToggleBtn");
+      const soundIcon = document.getElementById("soundIcon");
+      const soundLabel = document.getElementById("soundLabel");
+      const backToMenuBtn = document.getElementById("backToMenuBtn");
+      const hudChamberLabel = document.getElementById("hudChamberLabel");
+      const hudChamberName = document.getElementById("hudChamberName");
+      const howToPlayModal = document.getElementById("howToPlayModal");
+      const levelSelectModal = document.getElementById("levelSelectModal");
+
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      function playChime(freq = 528, duration = 0.22) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (_) {
+          // Ignore audio errors when autoplay is blocked
+        }
+      }
 
       const WORLD_WIDTH = 1280;
       const WORLD_HEIGHT = 720;
@@ -1130,6 +1470,62 @@
 
         pulseBtn.addEventListener("click", () => {
           state.pulseBoost = 1;
+          playChime(660, 0.36);
+        });
+
+        startGameBtn.addEventListener("click", () => {
+          playChime(528, 0.28);
+          state.pulseBoost = 0.9;
+          menuOverlay.classList.add("hidden");
+          hudLayer.classList.remove("dimmed");
+        });
+
+        backToMenuBtn.addEventListener("click", () => {
+          playChime(396, 0.2);
+          hudLayer.classList.add("dimmed");
+          menuOverlay.classList.remove("hidden");
+        });
+
+        howToPlayBtn.addEventListener("click", () => {
+          playChime(440, 0.16);
+          howToPlayModal.classList.add("open");
+        });
+
+        levelSelectBtn.addEventListener("click", () => {
+          playChime(480, 0.16);
+          levelSelectModal.classList.add("open");
+        });
+
+        soundToggleBtn.addEventListener("click", () => {
+          soundEnabled = !soundEnabled;
+          soundToggleBtn.setAttribute("aria-pressed", String(soundEnabled));
+          soundIcon.innerHTML = soundEnabled ? "&#128266;" : "&#128263;";
+          soundLabel.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+          if (soundEnabled) playChime(587, 0.16);
+        });
+
+        document.querySelectorAll("[data-close]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const target = document.getElementById(btn.getAttribute("data-close"));
+            if (target) target.classList.remove("open");
+          });
+        });
+
+        [howToPlayModal, levelSelectModal].forEach((modal) => {
+          modal.addEventListener("click", (e) => {
+            if (e.target === modal) modal.classList.remove("open");
+          });
+        });
+
+        document.querySelectorAll(".level-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("selected"));
+            card.classList.add("selected");
+            hudChamberLabel.textContent = card.getAttribute("data-chamber");
+            hudChamberName.textContent = card.getAttribute("data-name");
+            playChime(554, 0.2);
+            levelSelectModal.classList.remove("open");
+          });
         });
 
         requestAnimationFrame(gameLoop);
