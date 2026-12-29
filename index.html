@@ -2985,6 +2985,16 @@
         state.pointer.targetX = (clientX - state.offsetX) / state.scale;
         state.pointer.targetY = (clientY - state.offsetY) / state.scale;
         state.pointer.active = true;
+
+        // Show pointer cursor over clickable puzzle objects
+        let hovering = Math.hypot(state.pointer.targetX - WORLD_WIDTH * 0.5, state.pointer.targetY - (WORLD_HEIGHT - 218)) < 56;
+        if (!hovering) {
+          hovering = interactives.some((o) => (!o.levelMin || currentLevel >= o.levelMin) && Math.hypot(state.pointer.targetX - o.x, state.pointer.targetY - o.y) < 42);
+        }
+        if (!hovering) {
+          hovering = elementalLocks.some((l) => Math.abs(state.pointer.targetX - l.x) < 46 && Math.abs(state.pointer.targetY - l.y) < 38);
+        }
+        canvas.style.cursor = hovering ? "pointer" : "default";
       }
 
       function init() {
@@ -2993,6 +3003,9 @@
         refreshLevelLocksUI();
 
         window.addEventListener("resize", resizeCanvas);
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) state.lastTimestamp = 0;
+        });
         window.addEventListener("pointermove", (e) => updatePointer(e.clientX, e.clientY));
         window.addEventListener("pointerleave", () => { state.pointer.active = false; });
 
