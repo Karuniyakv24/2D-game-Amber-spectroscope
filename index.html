@@ -719,6 +719,8 @@
         },
         inGame: false,
         spectroscopeActive: false,
+        doorUnlocked: false,
+        doorOpenProgress: 0,
       };
 
       // Keyboard input state
@@ -996,6 +998,10 @@
         state.pulseBoost = Math.max(0, state.pulseBoost - dt * 0.85);
         for (const lock of elementalLocks) {
           if (lock.warningTimer > 0) lock.warningTimer = Math.max(0, lock.warningTimer - dt);
+        }
+        // Smooth elemental door opening animation
+        if (state.doorUnlocked && state.doorOpenProgress < 1) {
+          state.doorOpenProgress = Math.min(1, state.doorOpenProgress + dt * 0.65);
         }
 
         // Smooth pointer tracking
@@ -2011,6 +2017,94 @@
         }
       }
 
+      function drawElementalDoor() {
+        const cx = WORLD_WIDTH * 0.5;
+        const doorW = 148;
+        const doorH = 210;
+        const doorTop = WORLD_HEIGHT - 306;
+        const slide = state.doorOpenProgress * (doorW * 0.48);
+        const pulse = 0.8 + Math.sin(state.time * 2.5) * 0.2;
+
+        ctx.save();
+
+        // Radiant sanctuary glow revealed behind the doors as they slide open
+        if (state.doorOpenProgress > 0.01) {
+          const portal = ctx.createRadialGradient(
+            cx,
+            doorTop + doorH * 0.5,
+            8,
+            cx,
+            doorTop + doorH * 0.5,
+            doorH * 0.65
+          );
+          portal.addColorStop(0, `rgba(255, 248, 200, ${0.9 * state.doorOpenProgress})`);
+          portal.addColorStop(0.5, `rgba(255, 192, 62, ${0.55 * state.doorOpenProgress})`);
+          portal.addColorStop(1, "rgba(255, 150, 12, 0)");
+          ctx.fillStyle = portal;
+          ctx.fillRect(cx - doorW * 0.5, doorTop, doorW, doorH);
+        }
+
+        // Clip doors cleanly inside the frame
+        ctx.beginPath();
+        ctx.rect(cx - doorW * 0.5, doorTop, doorW, doorH);
+        ctx.clip();
+
+        // Left door leaf
+        ctx.fillStyle = "#261408";
+        ctx.strokeStyle = state.doorUnlocked ? "rgba(92, 245, 148, 0.72)" : "rgba(245, 179, 66, 0.45)";
+        ctx.lineWidth = 2;
+        ctx.fillRect(cx - doorW * 0.5 - slide, doorTop, doorW * 0.5, doorH);
+        ctx.strokeRect(cx - doorW * 0.5 - slide, doorTop, doorW * 0.5, doorH);
+
+        // Right door leaf
+        ctx.fillRect(cx + slide, doorTop, doorW * 0.5, doorH);
+        ctx.strokeRect(cx + slide, doorTop, doorW * 0.5, doorH);
+
+        // 3 elemental sigils centered on the seam
+        const sigilColors = elementalLocks.map((l) => (l.matched ? l.requiredRgb : "110, 72, 34"));
+        sigilColors.forEach((rgb, idx) => {
+          const sy = doorTop + 56 + idx * 48;
+          ctx.fillStyle = `rgb(${rgb})`;
+          ctx.beginPath();
+          ctx.arc(cx - slide, sy, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(cx + slide, sy, 6, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+
+        // Outer door frame & visible status plaque
+        ctx.save();
+        ctx.strokeStyle = state.doorUnlocked
+          ? `rgba(92, 245, 148, ${0.88 * pulse})`
+          : "rgba(245, 179, 66, 0.5)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cx - doorW * 0.5, doorTop, doorW, doorH);
+
+        const badgeW = 112;
+        const badgeH = 22;
+        const badgeY = doorTop - 30;
+        ctx.fillStyle = state.doorUnlocked ? "rgba(18, 52, 28, 0.92)" : "rgba(28, 15, 6, 0.88)";
+        ctx.strokeStyle = state.doorUnlocked ? "rgba(92, 245, 148, 0.9)" : "rgba(245, 179, 66, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(cx - badgeW * 0.5, badgeY, badgeW, badgeH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = state.doorUnlocked ? "#9effc0" : "rgba(255, 224, 150, 0.8)";
+        ctx.fillText(
+          state.doorUnlocked ? "DOOR UNLOCKED" : "DOOR SEALED",
+          cx,
+          badgeY + 14.5
+        );
+        ctx.restore();
+      }
+
       function render() {
         ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
         ctx.clearRect(0, 0, state.width, state.height);
@@ -2038,6 +2132,9 @@
           if (p.layer === "back") drawPillar(p);
         }
         ctx.restore();
+
+        // Elemental sanctuary door (opens when all locks are matched)
+        drawElementalDoor();
 
         // Animated light beam & spectral bands (Phase 6)
         drawLightBeams();
@@ -2142,6 +2239,13 @@
                 playChime(784, 0.35);
                 const count = elementalLocks.filter((l) => l.matched).length;
                 if (shardCounter) shardCounter.textContent = `${count} / ${elementalLocks.length}`;
+                if (count === elementalLocks.length && !state.doorUnlocked) {
+                  state.doorUnlocked = true;
+                  state.pulseBoost = 1.2;
+                  playChime(523, 0.25);
+                  setTimeout(() => playChime(659, 0.28), 140);
+                  setTimeout(() => playChime(784, 0.45), 290);
+                }
               } else {
                 lock.warningTimer = 0.65;
                 playChime(220, 0.22);
