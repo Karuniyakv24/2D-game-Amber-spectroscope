@@ -602,10 +602,12 @@
         </div>
         <div class="modal-body">
           <ul class="how-list">
-            <li><span class="how-gem">&#9670;</span><span>Move your cursor across the cavern to cast light and inspect ancient runes and crystal formations.</span></li>
-            <li><span class="how-gem">&#9670;</span><span>Select a chamber from <strong>Level Selection</strong> and press <strong>Start Game</strong> to enter the vault.</span></li>
-            <li><span class="how-gem">&#9670;</span><span>Use <strong>Attune Prism</strong> to pulse energy through the fossilized amber spectroscope.</span></li>
-            <li><span class="how-gem">&#9670;</span><span>Toggle atmospheric chimes anytime with the <strong>Sound On/Off</strong> button.</span></li>
+            <li><span class="how-gem">&#9670;</span><span><strong>Move &amp; Jump:</strong> Use <code>A/D</code> or <code>&larr;/&rarr;</code> to move and <code>W/&uarr;/Space</code> to jump onto platforms.</span></li>
+            <li><span class="how-gem">&#9670;</span><span><strong>Spectroscope Nodes:</strong> Press <code>1–5</code>, <code>E</code> nearby, or click a node to bend the beam.</span></li>
+            <li><span class="how-gem">&#9670;</span><span><strong>Light Dispersion:</strong> Press <code>F</code> or click the central prism to split white light into <span style="color:#ff6b65;">&#9679;</span><span style="color:#ffe25e;">&#9679;</span><span style="color:#5ef290;">&#9679;</span><span style="color:#66bdff;">&#9679;</span> bands.</span></li>
+            <li><span class="how-gem">&#9670;</span><span><strong>Elemental Matching:</strong> Click each lock to match its absorption line bar (<span style="color:#ff6b65;">RED</span>, <span style="color:#5ef290;">GREEN</span>, <span style="color:#66bdff;">BLUE</span>).</span></li>
+            <li><span class="how-gem">&#9670;</span><span><strong>Conveyor Reversal:</strong> Every <strong>3rd</strong> activation (2nd on Level 5) reverses conveyor belts <code>&larr; / &rarr;</code>.</span></li>
+            <li><span class="how-gem">&#9670;</span><span><strong>Resin Hazards:</strong> Dodge falling orange resin drops; they harden into temporary amber obstacles before fading.</span></li>
           </ul>
         </div>
       </div>
@@ -682,7 +684,10 @@
       <div class="level-guide" id="levelGuide">Step 1: Press [F] or click the central Prism to disperse light</div>
 
       <div class="hud-bottom" id="hudBottom">
-        <button class="menu-return-btn" id="backToMenuBtn" type="button">&larr; Main Menu</button>
+        <div style="display:flex;gap:10px;pointer-events:auto;">
+          <button class="menu-return-btn" id="backToMenuBtn" type="button">&larr; Main Menu</button>
+          <button class="menu-return-btn" id="hintBtn" type="button">&#128161; Hint</button>
+        </div>
         <button class="relic-btn" id="pulseBtn" type="button">
           <span>&#9670;</span>
           <span>Attune Prism</span>
@@ -707,6 +712,7 @@
       const soundIcon = document.getElementById("soundIcon");
       const soundLabel = document.getElementById("soundLabel");
       const backToMenuBtn = document.getElementById("backToMenuBtn");
+      const hintBtn = document.getElementById("hintBtn");
       const shardCounter = document.getElementById("shardCounter");
       const progressFill = document.getElementById("progressFill");
       const scoreDisplay = document.getElementById("scoreDisplay");
@@ -2886,6 +2892,23 @@
           hudLayer.classList.add("dimmed");
           menuOverlay.classList.remove("hidden");
         });
+
+        if (hintBtn) {
+          hintBtn.addEventListener("click", () => {
+            playChime(587, 0.18);
+            if (!levelGuide) return;
+            if (!state.spectroscopeActive) {
+              levelGuide.textContent = "Hint: Press [F] or click the central glowing Prism to split the white light into colored bands!";
+            } else {
+              const nextLock = elementalLocks.find((l) => !l.matched);
+              if (nextLock) {
+                levelGuide.textContent = `Hint: Click ${nextLock.label} until it displays ${nextLock.requiredBand} to match its absorption lines!`;
+              } else {
+                levelGuide.textContent = "Hint: All locks are matched and the Elemental Door is unlocked! Open Level Selection for the next level.";
+              }
+            }
+          });
+        }
 
         howToPlayBtn.addEventListener("click", () => {
           playChime(440, 0.16);
