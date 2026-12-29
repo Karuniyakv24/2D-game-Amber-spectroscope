@@ -624,9 +624,9 @@
               <span class="level-num">I</span>
               <span class="level-name">Amber Awakening</span>
             </button>
-            <button class="level-card" data-level="2" data-chamber="Level 2" data-name="Hall of Refraction" type="button">
+            <button class="level-card" data-level="2" data-chamber="Level 2" data-name="Reversing Currents" type="button">
               <span class="level-num">II</span>
-              <span class="level-name">Hall of Refraction</span>
+              <span class="level-name">Reversing Currents</span>
             </button>
             <button class="level-card" data-level="3" data-chamber="Level 3" data-name="Sanctum of Amber" type="button">
               <span class="level-num">III</span>
@@ -697,8 +697,12 @@
 
       function updateLevelGuide() {
         if (!levelGuide) return;
-        if (currentLevel !== 1) {
-          levelGuide.textContent = "Avoid falling resin drops! Every 3rd activation reverses conveyors.";
+        if (currentLevel === 2) {
+          levelGuide.textContent = "Level 2: Reversing Currents — Watch the resin drops! Every 3rd activation reverses conveyors.";
+          return;
+        }
+        if (currentLevel === 3) {
+          levelGuide.textContent = "Level 3: Sanctum of Amber — Master rapid currents, resin hazards, and all elemental locks.";
           return;
         }
         if (state.doorUnlocked) {
@@ -710,6 +714,54 @@
         } else {
           levelGuide.textContent = "Step 3: Click each Elemental Lock on the right to match RED, GREEN, and BLUE.";
         }
+      }
+
+      function resetLevelState() {
+        state.spectroscopeActive = false;
+        state.doorUnlocked = false;
+        state.doorOpenProgress = 0;
+        spectroscopeActivations = 0;
+        beltReversalFlash = 0;
+        hardenedResin.length = 0;
+        player.x = 340;
+        player.y = PLAYER_GROUND_Y;
+        player.vx = 0;
+        player.vy = 0;
+
+        if (activationCounter) activationCounter.textContent = "ACT: 0";
+        if (shardCounter) shardCounter.textContent = "0 / 3";
+
+        // Reset nodes
+        for (const obj of interactives) {
+          obj.mode = 0;
+          obj.active = false;
+        }
+
+        // Reset elemental locks
+        const startIdx = [1, 3, 0];
+        elementalLocks.forEach((l, i) => {
+          l.matched = false;
+          l.warningTimer = 0;
+          l.selectedIndex = startIdx[i] ?? 0;
+        });
+
+        // Scale difficulty by level
+        const beltSpeed = currentLevel === 1 ? 58 : currentLevel === 2 ? 96 : 124;
+        conveyors.forEach((b, i) => {
+          b.speed = beltSpeed;
+          b.dir = i === 0 ? 1 : -1;
+        });
+
+        const dropSpeedMult = currentLevel === 2 ? 1.18 : currentLevel === 3 ? 1.38 : 1;
+        resinDrops.forEach((d, idx) => {
+          d.active = false;
+          d.y = d.startY;
+          d.vy = 0;
+          d.speed = (255 + idx * 12) * dropSpeedMult;
+          d.timer = 0.7 + idx * 0.55;
+        });
+
+        updateLevelGuide();
       }
 
       function incrementActivations() {
@@ -2753,11 +2805,7 @@
             currentLevel = parseInt(card.getAttribute("data-level"), 10) || 1;
             hudChamberLabel.textContent = card.getAttribute("data-chamber");
             hudChamberName.textContent = card.getAttribute("data-name");
-            if (currentLevel === 1) {
-              hardenedResin.length = 0;
-              for (const d of resinDrops) d.active = false;
-            }
-            updateLevelGuide();
+            resetLevelState();
             playChime(554, 0.2);
             levelSelectModal.classList.remove("open");
           });
