@@ -394,7 +394,7 @@
 
     .level-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 12px;
       margin-top: 6px;
     }
@@ -632,6 +632,10 @@
               <span class="level-num">III</span>
               <span class="level-name">Spectrum Maze</span>
             </button>
+            <button class="level-card" data-level="4" data-chamber="Level 4" data-name="Resin Rush" type="button">
+              <span class="level-num">IV</span>
+              <span class="level-name">Resin Rush</span>
+            </button>
           </div>
         </div>
       </div>
@@ -656,6 +660,9 @@
           <div class="gem-counter" title="Spectroscope Node Activations">
             <span style="color:#ffd36b;font-size:0.75rem;">&#9670;</span>
             <span id="activationCounter">ACT: 0</span>
+          </div>
+          <div class="gem-counter" id="timerBadge" title="Level Countdown Timer" style="display:none;color:#ffb36b;">
+            <span id="timerDisplay">45s</span>
           </div>
         </div>
       </div>
@@ -690,10 +697,13 @@
       const backToMenuBtn = document.getElementById("backToMenuBtn");
       const shardCounter = document.getElementById("shardCounter");
       const activationCounter = document.getElementById("activationCounter");
+      const timerBadge = document.getElementById("timerBadge");
+      const timerDisplay = document.getElementById("timerDisplay");
       const levelGuide = document.getElementById("levelGuide");
       let currentLevel = 1;
       let spectroscopeActivations = 0;
       let beltReversalFlash = 0;
+      let levelTimeLeft = 45;
 
       function updateLevelGuide() {
         if (!levelGuide) return;
@@ -703,6 +713,10 @@
         }
         if (currentLevel === 3) {
           levelGuide.textContent = "Level 3: Spectrum Maze — Use Nodes [1][2][3], moving platform & match locks in order: RED → GREEN → BLUE.";
+          return;
+        }
+        if (currentLevel === 4) {
+          levelGuide.textContent = "Level 4: Resin Rush — 4 Nodes [1][2][3][4], fast resin drops & reversals! Beat the countdown timer!";
           return;
         }
         if (state.doorUnlocked) {
@@ -746,20 +760,26 @@
         });
 
         // Scale difficulty by level
-        const beltSpeed = currentLevel === 1 ? 58 : currentLevel === 2 ? 96 : 124;
+        const beltSpeed = currentLevel === 1 ? 58 : currentLevel === 2 ? 96 : currentLevel === 3 ? 124 : 148;
         conveyors.forEach((b, i) => {
           b.speed = beltSpeed;
           b.dir = i === 0 ? 1 : -1;
         });
 
-        const dropSpeedMult = currentLevel === 2 ? 1.18 : currentLevel === 3 ? 1.38 : 1;
+        const dropSpeedMult = currentLevel === 2 ? 1.18 : currentLevel === 3 ? 1.38 : currentLevel === 4 ? 1.65 : 1;
         resinDrops.forEach((d, idx) => {
           d.active = false;
           d.y = d.startY;
           d.vy = 0;
           d.speed = (255 + idx * 12) * dropSpeedMult;
-          d.timer = 0.7 + idx * 0.55;
+          d.timer = (currentLevel === 4 ? 0.45 : 0.7) + idx * 0.42;
         });
+
+        levelTimeLeft = 45;
+        if (timerBadge) {
+          timerBadge.style.display = currentLevel === 4 ? "flex" : "none";
+          if (timerDisplay) timerDisplay.textContent = `${Math.ceil(levelTimeLeft)}s`;
+        }
 
         updateLevelGuide();
       }
@@ -1032,11 +1052,12 @@
           { x: WORLD_WIDTH * 0.5 - 125, y: WORLD_HEIGHT - 290, w: 250, h: 22, baseX: WORLD_WIDTH * 0.5 - 125, moveRange: 95, moveSpeed: 1.15 },
         ];
 
-        // Two-node interactive spectroscope mechanism (+ Node III unlocked in Level 3)
+        // Four-node interactive spectroscope mechanism (Nodes III & IV unlock in Levels 3 & 4)
         interactives = [
           { id: "leftMirror", keyHint: "1", x: 285, y: WORLD_HEIGHT - 228, r: 26, active: false, mode: 0, label: "Node I" },
           { id: "rightMirror", keyHint: "2", x: WORLD_WIDTH - 285, y: WORLD_HEIGHT - 228, r: 26, active: false, mode: 0, label: "Node II" },
           { id: "upperMirror", keyHint: "3", x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT - 332, r: 24, active: false, mode: 0, label: "Node III", levelMin: 3 },
+          { id: "farLeftMirror", keyHint: "4", x: WORLD_WIDTH * 0.5 - 155, y: WORLD_HEIGHT - 375, r: 22, active: false, mode: 0, label: "Node IV", levelMin: 4 },
         ];
 
         // Elemental locks with absorption line patterns (click to match colored band)
@@ -1140,6 +1161,16 @@
         state.pulseBoost = Math.max(0, state.pulseBoost - dt * 0.85);
         if (beltReversalFlash > 0) {
           beltReversalFlash = Math.max(0, beltReversalFlash - dt);
+        }
+        // Countdown timer for Level 4 (Resin Rush)
+        if (state.inGame && currentLevel === 4 && !state.doorUnlocked) {
+          levelTimeLeft = Math.max(0, levelTimeLeft - dt);
+          if (timerDisplay) timerDisplay.textContent = `${Math.ceil(levelTimeLeft)}s`;
+          if (levelTimeLeft <= 0) {
+            playChime(170, 0.45);
+            resetLevelState();
+            if (levelGuide) levelGuide.textContent = "Time's up! Resin Rush reset — try again faster!";
+          }
         }
         // Moving upper platform in Level 3 (Spectrum Maze)
         for (const p of platforms) {
@@ -2743,6 +2774,7 @@
           if (e.code === "Digit1" && state.inGame) activateNode(interactives[0]);
           if (e.code === "Digit2" && state.inGame) activateNode(interactives[1]);
           if (e.code === "Digit3" && state.inGame && currentLevel >= 3) activateNode(interactives[2]);
+          if (e.code === "Digit4" && state.inGame && currentLevel >= 4) activateNode(interactives[3]);
           if (e.code === "KeyF" && state.inGame) {
             state.spectroscopeActive = !state.spectroscopeActive;
             state.pulseBoost = 1;
