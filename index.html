@@ -906,10 +906,11 @@
           { x: WORLD_WIDTH * 0.5 - 125, y: WORLD_HEIGHT - 290, w: 250, h: 22 },
         ];
 
-        // Interactive amber puzzle nodes (press E near them to attune)
+        // Two-node interactive spectroscope mechanism
+        // Activate with keyboard (1 / 2, or E when nearby) or mouse click
         interactives = [
-          { id: "leftMirror", x: 285, y: WORLD_HEIGHT - 228, r: 22, active: false, label: "Left Prism" },
-          { id: "rightMirror", x: WORLD_WIDTH - 285, y: WORLD_HEIGHT - 228, r: 22, active: false, label: "Right Prism" },
+          { id: "leftMirror", keyHint: "1", x: 285, y: WORLD_HEIGHT - 228, r: 26, active: false, mode: 0, label: "Node I" },
+          { id: "rightMirror", keyHint: "2", x: WORLD_WIDTH - 285, y: WORLD_HEIGHT - 228, r: 26, active: false, mode: 0, label: "Node II" },
         ];
 
         // Drifting glowing particles
@@ -1709,39 +1710,35 @@
           const dist = Math.hypot(player.x - obj.x, (player.y - 30) - obj.y);
           const near = state.inGame && dist < 86;
           const pulse = 0.78 + Math.sin(state.time * 2.6) * 0.22;
+          const vaneAngle = (obj.mode - 1) * 0.42;
 
           // Base socket
           ctx.fillStyle = "#2b180a";
-          ctx.fillRect(obj.x - 16, obj.y + 18, 32, 14);
-          ctx.strokeStyle = "rgba(255, 200, 92, 0.4)";
+          ctx.fillRect(obj.x - 18, obj.y + 18, 36, 14);
+          ctx.strokeStyle = "rgba(255, 200, 92, 0.45)";
           ctx.lineWidth = 1.2;
-          ctx.strokeRect(obj.x - 16, obj.y + 18, 32, 14);
-
-          // Beam to central spectroscope when active
-          if (obj.active) {
-            ctx.save();
-            ctx.globalCompositeOperation = "lighter";
-            ctx.strokeStyle = `rgba(255, 224, 120, ${0.65 * pulse})`;
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.moveTo(obj.x, obj.y);
-            ctx.lineTo(WORLD_WIDTH * 0.5, WORLD_HEIGHT - 218);
-            ctx.stroke();
-            ctx.restore();
-          }
+          ctx.strokeRect(obj.x - 18, obj.y + 18, 36, 14);
 
           // Outer glow halo
-          const halo = ctx.createRadialGradient(obj.x, obj.y, 4, obj.x, obj.y, obj.active ? 68 : 44);
-          halo.addColorStop(0, obj.active ? `rgba(255, 232, 140, ${0.58 * pulse})` : `rgba(245, 168, 36, ${0.28 * pulse})`);
+          const halo = ctx.createRadialGradient(obj.x, obj.y, 4, obj.x, obj.y, obj.active ? 72 : 46);
+          halo.addColorStop(0, obj.active ? `rgba(255, 232, 140, ${0.62 * pulse})` : `rgba(245, 168, 36, ${0.3 * pulse})`);
           halo.addColorStop(1, "rgba(245, 150, 10, 0)");
           ctx.fillStyle = halo;
           ctx.beginPath();
-          ctx.arc(obj.x, obj.y, obj.active ? 68 : 44, 0, Math.PI * 2);
+          ctx.arc(obj.x, obj.y, obj.active ? 72 : 46, 0, Math.PI * 2);
           ctx.fill();
 
-          // Diamond amber crystal node
+          // Rotating brass mirror ring & diamond amber prism
           ctx.save();
           ctx.translate(obj.x, obj.y);
+          ctx.rotate(vaneAngle);
+
+          ctx.strokeStyle = obj.active ? "rgba(255, 240, 180, 0.85)" : "rgba(220, 165, 65, 0.55)";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, -0.9, 0.9);
+          ctx.stroke();
+
           ctx.fillStyle = obj.active ? "#fff0a8" : "#c87510";
           ctx.strokeStyle = near || obj.active ? "#fff5c8" : "#f5b041";
           ctx.lineWidth = 2;
@@ -1755,101 +1752,100 @@
           ctx.stroke();
           ctx.restore();
 
-          // Subtle prompt when explorer stands nearby
-          if (near) {
-            ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillStyle = "rgba(255, 238, 180, 0.92)";
-            ctx.fillText(obj.active ? "[E] Attuned" : "[E] Attune", obj.x, obj.y - 34);
-          }
+          // Keybind / mode prompt for easy keyboard & mouse activation
+          ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = near || obj.active ? "rgba(255, 238, 180, 0.95)" : "rgba(245, 200, 118, 0.65)";
+          const prompt = near ? `[${obj.keyHint}/E] ${obj.label}` : `[${obj.keyHint}] ${obj.label}`;
+          ctx.fillText(prompt, obj.x, obj.y - 35);
         }
+      }
+
+      function activateNode(obj) {
+        if (!obj) return;
+        obj.mode = (obj.mode + 1) % 3;
+        obj.active = obj.mode !== 0;
+        state.pulseBoost = 0.85;
+        playChime(obj.active ? 540 + obj.mode * 110 : 390, 0.24);
       }
 
       function drawLightBeams() {
         const srcX = 138;
         const srcY = 235;
+        const node1 = interactives[0];
+        const node2 = interactives[1];
         const prismX = WORLD_WIDTH * 0.5;
         const prismY = WORLD_HEIGHT - 218;
         const pulse = 0.86 + Math.sin(state.time * 3.4) * 0.14 + state.pulseBoost * 0.35;
 
+        // Node 1 steers the incoming beam vertically before reaching the spectroscope
+        const n1ShiftY = node1 ? (node1.mode - 0) * -42 : 0;
+        const midX = node1 && node1.active ? node1.x : prismX;
+        const midY = node1 && node1.active ? node1.y : prismY;
+
+        // Node 2 steers the outgoing spectral fan angle
+        const n2ShiftY = node2 ? node2.mode * -58 : 0;
+
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
 
-        // 1. Incoming white-amber source beam traveling to the spectroscope
-        const inGrad = ctx.createLinearGradient(srcX, srcY, prismX, prismY);
-        inGrad.addColorStop(0, "rgba(255, 248, 214, 0.95)");
-        inGrad.addColorStop(0.55, "rgba(255, 212, 108, 0.72)");
-        inGrad.addColorStop(1, "rgba(255, 238, 172, 0.95)");
+        // Helper for glowing beam segment
+        const drawBeamSegment = (x1, y1, x2, y2, rgb, coreWidth, glowWidth, speed, phase) => {
+          ctx.strokeStyle = `rgba(${rgb}, ${0.24 * pulse})`;
+          ctx.lineWidth = glowWidth * pulse;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
 
-        // Outer soft glow
-        ctx.strokeStyle = `rgba(255, 200, 90, ${0.26 * pulse})`;
-        ctx.lineWidth = 18 * pulse;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(srcX, srcY);
-        ctx.lineTo(prismX, prismY);
-        ctx.stroke();
+          ctx.strokeStyle = `rgba(${rgb}, ${0.9 * pulse})`;
+          ctx.lineWidth = coreWidth;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
 
-        // Crisp core beam
-        ctx.strokeStyle = inGrad;
-        ctx.lineWidth = 4.2;
-        ctx.beginPath();
-        ctx.moveTo(srcX, srcY);
-        ctx.lineTo(prismX, prismY);
-        ctx.stroke();
+          const bt = (state.time * speed + phase) % 1;
+          const sx = x1 + (x2 - x1) * bt;
+          const sy = y1 + (y2 - y1) * bt;
+          const spark = ctx.createRadialGradient(sx, sy, 1, sx, sy, 20);
+          spark.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+          spark.addColorStop(0.45, `rgba(${rgb}, 0.72)`);
+          spark.addColorStop(1, `rgba(${rgb}, 0)`);
+          ctx.fillStyle = spark;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 20, 0, Math.PI * 2);
+          ctx.fill();
+        };
 
-        // Animated traveling photon pulse along incoming beam
-        const flowT = (state.time * 0.55) % 1;
-        const pulseX = srcX + (prismX - srcX) * flowT;
-        const pulseY = srcY + (prismY - srcY) * flowT;
-        const photon = ctx.createRadialGradient(pulseX, pulseY, 1, pulseX, pulseY, 26);
-        photon.addColorStop(0, "rgba(255, 255, 235, 0.95)");
-        photon.addColorStop(1, "rgba(255, 200, 90, 0)");
-        ctx.fillStyle = photon;
-        ctx.beginPath();
-        ctx.arc(pulseX, pulseY, 26, 0, Math.PI * 2);
-        ctx.fill();
+        // 1. Incoming white-amber source beam -> Node 1 (if active) -> Spectroscope Prism
+        if (node1 && node1.active) {
+          drawBeamSegment(srcX, srcY, midX, midY, "255, 224, 130", 4.2, 18, 0.55, 0);
+          drawBeamSegment(midX, midY, prismX, prismY + n1ShiftY * 0.2, "255, 232, 150", 4.2, 16, 0.7, 0.2);
+        } else {
+          drawBeamSegment(srcX, srcY, prismX, prismY, "255, 224, 130", 4.2, 18, 0.55, 0);
+        }
 
-        // 2. Refracted spectral bands exiting the spectroscope (Red, Yellow, Green, Blue)
+        // 2. Spectral dispersion exiting the spectroscope (Red, Yellow, Green, Blue)
+        const originY = node1 && node1.active ? prismY + n1ShiftY * 0.2 : prismY;
         const bands = [
-          { color: "255, 78, 72", targetY: prismY - 125, speed: 0.62, phase: 0.0 },   // Red
-          { color: "255, 222, 68", targetY: prismY - 44, speed: 0.72, phase: 0.25 }, // Yellow
-          { color: "78, 232, 128", targetY: prismY + 38, speed: 0.8, phase: 0.5 },   // Green
-          { color: "82, 178, 255", targetY: prismY + 120, speed: 0.9, phase: 0.75 }, // Blue
+          { color: "255, 78, 72", targetY: originY - 120 + n2ShiftY, speed: 0.62, phase: 0.0 },   // Red
+          { color: "255, 222, 68", targetY: originY - 40 + n2ShiftY, speed: 0.72, phase: 0.25 },  // Yellow
+          { color: "78, 232, 128", targetY: originY + 40 + n2ShiftY, speed: 0.8, phase: 0.5 },    // Green
+          { color: "82, 178, 255", targetY: originY + 120 + n2ShiftY, speed: 0.9, phase: 0.75 },  // Blue
         ];
         const endX = WORLD_WIDTH - 132;
 
-        for (const b of bands) {
-          const wave = 0.82 + Math.sin(state.time * 3.1 + b.phase * Math.PI * 2) * 0.18 + state.pulseBoost * 0.3;
-
-          // Soft outer spectral glow
-          ctx.strokeStyle = `rgba(${b.color}, ${0.24 * wave})`;
-          ctx.lineWidth = 14 * wave;
-          ctx.beginPath();
-          ctx.moveTo(prismX, prismY);
-          ctx.lineTo(endX, b.targetY);
-          ctx.stroke();
-
-          // Bright core spectral band
-          ctx.strokeStyle = `rgba(${b.color}, ${0.88 * wave})`;
-          ctx.lineWidth = 3.6;
-          ctx.beginPath();
-          ctx.moveTo(prismX, prismY);
-          ctx.lineTo(endX, b.targetY);
-          ctx.stroke();
-
-          // Traveling light spark along each band
-          const bt = (state.time * b.speed + b.phase) % 1;
-          const sx = prismX + (endX - prismX) * bt;
-          const sy = prismY + (b.targetY - prismY) * bt;
-          const spark = ctx.createRadialGradient(sx, sy, 1, sx, sy, 18);
-          spark.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-          spark.addColorStop(0.45, `rgba(${b.color}, 0.7)`);
-          spark.addColorStop(1, `rgba(${b.color}, 0)`);
-          ctx.fillStyle = spark;
-          ctx.beginPath();
-          ctx.arc(sx, sy, 18, 0, Math.PI * 2);
-          ctx.fill();
+        if (node2 && node2.active) {
+          drawBeamSegment(prismX, originY, node2.x, node2.y, "255, 236, 160", 4, 15, 0.75, 0.1);
+          for (const b of bands) {
+            drawBeamSegment(node2.x, node2.y, endX, b.targetY, b.color, 3.6, 14, b.speed, b.phase);
+          }
+        } else {
+          for (const b of bands) {
+            drawBeamSegment(prismX, originY, endX, b.targetY, b.color, 3.6, 14, b.speed, b.phase);
+          }
         }
 
         // Light source emitter orb on left wall
@@ -1971,6 +1967,17 @@
         window.addEventListener("pointermove", (e) => updatePointer(e.clientX, e.clientY));
         window.addEventListener("pointerleave", () => { state.pointer.active = false; });
 
+        canvas.addEventListener("pointerdown", (e) => {
+          const wx = (e.clientX - state.offsetX) / state.scale;
+          const wy = (e.clientY - state.offsetY) / state.scale;
+          for (const obj of interactives) {
+            if (Math.hypot(wx - obj.x, wy - obj.y) < 42) {
+              activateNode(obj);
+              break;
+            }
+          }
+        });
+
         window.addEventListener("keydown", (e) => {
           if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) {
             e.preventDefault();
@@ -1978,14 +1985,12 @@
           if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
           if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
           if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") keys.jump = true;
+          if (e.code === "Digit1" && state.inGame) activateNode(interactives[0]);
+          if (e.code === "Digit2" && state.inGame) activateNode(interactives[1]);
           if (e.code === "KeyE" && state.inGame) {
             for (const obj of interactives) {
               const dist = Math.hypot(player.x - obj.x, (player.y - 30) - obj.y);
-              if (dist < 86) {
-                obj.active = !obj.active;
-                state.pulseBoost = 0.85;
-                playChime(obj.active ? 660 : 420, 0.28);
-              }
+              if (dist < 86) activateNode(obj);
             }
           }
         });
