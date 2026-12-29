@@ -628,9 +628,9 @@
               <span class="level-num">II</span>
               <span class="level-name">Reversing Currents</span>
             </button>
-            <button class="level-card" data-level="3" data-chamber="Level 3" data-name="Sanctum of Amber" type="button">
+            <button class="level-card" data-level="3" data-chamber="Level 3" data-name="Spectrum Maze" type="button">
               <span class="level-num">III</span>
-              <span class="level-name">Sanctum of Amber</span>
+              <span class="level-name">Spectrum Maze</span>
             </button>
           </div>
         </div>
@@ -702,7 +702,7 @@
           return;
         }
         if (currentLevel === 3) {
-          levelGuide.textContent = "Level 3: Sanctum of Amber — Master rapid currents, resin hazards, and all elemental locks.";
+          levelGuide.textContent = "Level 3: Spectrum Maze — Use Nodes [1][2][3], moving platform & match locks in order: RED → GREEN → BLUE.";
           return;
         }
         if (state.doorUnlocked) {
@@ -1027,16 +1027,16 @@
 
         // Playable stone ground platforms for single-screen traversal
         platforms = [
-          { x: 180, y: WORLD_HEIGHT - 196, w: 210, h: 24 },
-          { x: WORLD_WIDTH - 390, y: WORLD_HEIGHT - 196, w: 210, h: 24 },
-          { x: WORLD_WIDTH * 0.5 - 125, y: WORLD_HEIGHT - 290, w: 250, h: 22 },
+          { x: 180, y: WORLD_HEIGHT - 196, w: 210, h: 24, baseX: 180, moveRange: 0, moveSpeed: 0 },
+          { x: WORLD_WIDTH - 390, y: WORLD_HEIGHT - 196, w: 210, h: 24, baseX: WORLD_WIDTH - 390, moveRange: 0, moveSpeed: 0 },
+          { x: WORLD_WIDTH * 0.5 - 125, y: WORLD_HEIGHT - 290, w: 250, h: 22, baseX: WORLD_WIDTH * 0.5 - 125, moveRange: 95, moveSpeed: 1.15 },
         ];
 
-        // Two-node interactive spectroscope mechanism
-        // Activate with keyboard (1 / 2, or E when nearby) or mouse click
+        // Two-node interactive spectroscope mechanism (+ Node III unlocked in Level 3)
         interactives = [
           { id: "leftMirror", keyHint: "1", x: 285, y: WORLD_HEIGHT - 228, r: 26, active: false, mode: 0, label: "Node I" },
           { id: "rightMirror", keyHint: "2", x: WORLD_WIDTH - 285, y: WORLD_HEIGHT - 228, r: 26, active: false, mode: 0, label: "Node II" },
+          { id: "upperMirror", keyHint: "3", x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT - 332, r: 24, active: false, mode: 0, label: "Node III", levelMin: 3 },
         ];
 
         // Elemental locks with absorption line patterns (click to match colored band)
@@ -1140,6 +1140,14 @@
         state.pulseBoost = Math.max(0, state.pulseBoost - dt * 0.85);
         if (beltReversalFlash > 0) {
           beltReversalFlash = Math.max(0, beltReversalFlash - dt);
+        }
+        // Moving upper platform in Level 3 (Spectrum Maze)
+        for (const p of platforms) {
+          if (currentLevel === 3 && p.moveRange > 0) {
+            p.x = p.baseX + Math.sin(state.time * p.moveSpeed) * p.moveRange;
+          } else if (p.baseX !== undefined) {
+            p.x = p.baseX;
+          }
         }
         if (playerHitTimer > 0) {
           playerHitTimer = Math.max(0, playerHitTimer - dt);
@@ -2017,6 +2025,7 @@
 
       function drawInteractives() {
         for (const obj of interactives) {
+          if (obj.levelMin && currentLevel < obj.levelMin) continue;
           const dist = Math.hypot(player.x - obj.x, (player.y - 30) - obj.y);
           const near = state.inGame && dist < 86;
           const pulse = 0.78 + Math.sin(state.time * 2.6) * 0.22;
@@ -2674,13 +2683,15 @@
             return;
           }
           for (const obj of interactives) {
+            if (obj.levelMin && currentLevel < obj.levelMin) continue;
             if (Math.hypot(wx - obj.x, wy - obj.y) < 42) {
               activateNode(obj);
               break;
             }
           }
           // Click elemental locks to cycle & match absorption line color bands
-          for (const lock of elementalLocks) {
+          for (let li = 0; li < elementalLocks.length; li++) {
+            const lock = elementalLocks[li];
             if (Math.abs(wx - lock.x) < 46 && Math.abs(wy - lock.y) < 38) {
               if (!state.spectroscopeActive) {
                 lock.warningTimer = 0.65;
@@ -2688,6 +2699,15 @@
                 return;
               }
               if (lock.matched) return;
+              // Level 3 requires matching in exact sequence: Ember (RED) -> Vital (GREEN) -> Aether (BLUE)
+              if (currentLevel === 3) {
+                const prevUnmatched = elementalLocks.slice(0, li).some((p) => !p.matched);
+                if (prevUnmatched) {
+                  lock.warningTimer = 0.7;
+                  playChime(190, 0.28);
+                  return;
+                }
+              }
               lock.selectedIndex = (lock.selectedIndex + 1) % lock.bandCycle.length;
               const chosen = lock.bandCycle[lock.selectedIndex];
               if (chosen === lock.requiredBand) {
@@ -2722,6 +2742,7 @@
           if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") keys.jump = true;
           if (e.code === "Digit1" && state.inGame) activateNode(interactives[0]);
           if (e.code === "Digit2" && state.inGame) activateNode(interactives[1]);
+          if (e.code === "Digit3" && state.inGame && currentLevel >= 3) activateNode(interactives[2]);
           if (e.code === "KeyF" && state.inGame) {
             state.spectroscopeActive = !state.spectroscopeActive;
             state.pulseBoost = 1;
