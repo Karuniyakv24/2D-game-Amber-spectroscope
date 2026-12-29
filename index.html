@@ -635,6 +635,10 @@
             <span class="gem-icon"></span>
             <span id="shardCounter">0 / 3</span>
           </div>
+          <div class="gem-counter" title="Spectroscope Node Activations">
+            <span style="color:#ffd36b;font-size:0.75rem;">&#9670;</span>
+            <span id="activationCounter">ACT: 0</span>
+          </div>
         </div>
       </div>
 
@@ -665,6 +669,15 @@
       const soundLabel = document.getElementById("soundLabel");
       const backToMenuBtn = document.getElementById("backToMenuBtn");
       const shardCounter = document.getElementById("shardCounter");
+      const activationCounter = document.getElementById("activationCounter");
+      let spectroscopeActivations = 0;
+
+      function incrementActivations() {
+        spectroscopeActivations += 1;
+        if (activationCounter) {
+          activationCounter.textContent = `ACT: ${spectroscopeActivations}`;
+        }
+      }
       const hudChamberLabel = document.getElementById("hudChamberLabel");
       const hudChamberName = document.getElementById("hudChamberName");
       const howToPlayModal = document.getElementById("howToPlayModal");
@@ -1822,6 +1835,7 @@
         obj.mode = (obj.mode + 1) % 3;
         obj.active = obj.mode !== 0;
         state.pulseBoost = 0.85;
+        incrementActivations();
         playChime(obj.active ? 540 + obj.mode * 110 : 390, 0.24);
       }
 
@@ -2213,6 +2227,7 @@
           if (Math.hypot(wx - WORLD_WIDTH * 0.5, wy - (WORLD_HEIGHT - 218)) < 56) {
             state.spectroscopeActive = !state.spectroscopeActive;
             state.pulseBoost = 1;
+            incrementActivations();
             playChime(state.spectroscopeActive ? 660 : 440, 0.36);
             return;
           }
@@ -2267,6 +2282,7 @@
           if (e.code === "KeyF" && state.inGame) {
             state.spectroscopeActive = !state.spectroscopeActive;
             state.pulseBoost = 1;
+            incrementActivations();
             playChime(state.spectroscopeActive ? 660 : 440, 0.36);
           }
           if (e.code === "KeyE" && state.inGame) {
@@ -2286,6 +2302,7 @@
         pulseBtn.addEventListener("click", () => {
           state.spectroscopeActive = !state.spectroscopeActive;
           state.pulseBoost = 1;
+          incrementActivations();
           playChime(state.spectroscopeActive ? 660 : 440, 0.36);
         });
 
