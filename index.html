@@ -528,6 +528,24 @@
       opacity: 0.65;
     }
 
+    .level-guide {
+      position: absolute;
+      bottom: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(16, 9, 3, 0.78);
+      border: 1px solid rgba(255, 206, 95, 0.38);
+      color: rgba(255, 236, 178, 0.92);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
     @media (max-width: 680px) {
       .hud-meters { display: none; }
       .hud-bottom { flex-direction: column; align-items: center; }
@@ -602,15 +620,15 @@
         </div>
         <div class="modal-body">
           <div class="level-grid">
-            <button class="level-card selected" data-chamber="Chamber I" data-name="The Fossilized Vault" type="button">
+            <button class="level-card selected" data-level="1" data-chamber="Level 1" data-name="Amber Awakening" type="button">
               <span class="level-num">I</span>
-              <span class="level-name">Fossilized Vault</span>
+              <span class="level-name">Amber Awakening</span>
             </button>
-            <button class="level-card" data-chamber="Chamber II" data-name="Hall of Refraction" type="button">
+            <button class="level-card" data-level="2" data-chamber="Level 2" data-name="Hall of Refraction" type="button">
               <span class="level-num">II</span>
               <span class="level-name">Hall of Refraction</span>
             </button>
-            <button class="level-card" data-chamber="Chamber III" data-name="Sanctum of Amber" type="button">
+            <button class="level-card" data-level="3" data-chamber="Level 3" data-name="Sanctum of Amber" type="button">
               <span class="level-num">III</span>
               <span class="level-name">Sanctum of Amber</span>
             </button>
@@ -622,8 +640,8 @@
     <div class="hud-layer dimmed" id="hudLayer">
       <div class="hud-top">
         <div class="crest-panel">
-          <span class="chamber-label" id="hudChamberLabel">Chamber I</span>
-          <span class="chamber-name" id="hudChamberName">The Fossilized Vault</span>
+          <span class="chamber-label" id="hudChamberLabel">Level 1</span>
+          <span class="chamber-name" id="hudChamberName">Amber Awakening</span>
         </div>
 
         <div class="hud-meters">
@@ -641,6 +659,8 @@
           </div>
         </div>
       </div>
+
+      <div class="level-guide" id="levelGuide">Step 1: Press [F] or click the central Prism to disperse light</div>
 
       <div class="hud-bottom" id="hudBottom">
         <button class="menu-return-btn" id="backToMenuBtn" type="button">&larr; Main Menu</button>
@@ -670,16 +690,35 @@
       const backToMenuBtn = document.getElementById("backToMenuBtn");
       const shardCounter = document.getElementById("shardCounter");
       const activationCounter = document.getElementById("activationCounter");
+      const levelGuide = document.getElementById("levelGuide");
+      let currentLevel = 1;
       let spectroscopeActivations = 0;
       let beltReversalFlash = 0;
+
+      function updateLevelGuide() {
+        if (!levelGuide) return;
+        if (currentLevel !== 1) {
+          levelGuide.textContent = "Avoid falling resin drops! Every 3rd activation reverses conveyors.";
+          return;
+        }
+        if (state.doorUnlocked) {
+          levelGuide.textContent = "Level 1 Complete! Elemental Door Unlocked — select Level 2 for more challenge.";
+        } else if (!state.spectroscopeActive) {
+          levelGuide.textContent = "Step 1: Press [F] or click the central Prism to disperse white light.";
+        } else if (spectroscopeActivations < 2) {
+          levelGuide.textContent = "Step 2: Press [1] / [2] or click Node I & II to redirect the light beam.";
+        } else {
+          levelGuide.textContent = "Step 3: Click each Elemental Lock on the right to match RED, GREEN, and BLUE.";
+        }
+      }
 
       function incrementActivations() {
         spectroscopeActivations += 1;
         if (activationCounter) {
           activationCounter.textContent = `ACT: ${spectroscopeActivations}`;
         }
-        // Every 3rd spectroscope activation reverses adjacent conveyor belts
-        if (spectroscopeActivations % 3 === 0) {
+        // Level 1 (Amber Awakening) disables conveyor reversals so players can learn calmly
+        if (currentLevel > 1 && spectroscopeActivations % 3 === 0) {
           for (const belt of conveyors) {
             belt.dir *= -1;
           }
@@ -688,6 +727,7 @@
           playChime(320, 0.2);
           setTimeout(() => playChime(480, 0.28), 110);
         }
+        updateLevelGuide();
       }
       const hudChamberLabel = document.getElementById("hudChamberLabel");
       const hudChamberName = document.getElementById("hudChamberName");
@@ -1053,8 +1093,9 @@
           playerHitTimer = Math.max(0, playerHitTimer - dt);
         }
 
-        // Update falling amber-resin hazard drops & player collision
-        for (const d of resinDrops) {
+        // Update falling amber-resin hazard drops & player collision (disabled in Level 1)
+        if (currentLevel > 1) {
+          for (const d of resinDrops) {
           if (!d.active) {
             d.timer -= dt;
             if (d.timer <= 0) {
@@ -1107,6 +1148,7 @@
             }
           }
         }
+        } // end currentLevel > 1 guard
 
         // Update hardened amber resin obstacles
         for (let i = hardenedResin.length - 1; i >= 0; i--) {
@@ -2375,6 +2417,7 @@
       }
 
       function drawResinDrops() {
+        if (currentLevel === 1) return;
         for (const d of resinDrops) {
           // Subtle warning drip bead at ceiling when charging
           if (!d.active) {
@@ -2607,6 +2650,7 @@
                   playChime(523, 0.25);
                   setTimeout(() => playChime(659, 0.28), 140);
                   setTimeout(() => playChime(784, 0.45), 290);
+                  updateLevelGuide();
                 }
               } else {
                 lock.warningTimer = 0.65;
@@ -2706,8 +2750,14 @@
           card.addEventListener("click", () => {
             document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("selected"));
             card.classList.add("selected");
+            currentLevel = parseInt(card.getAttribute("data-level"), 10) || 1;
             hudChamberLabel.textContent = card.getAttribute("data-chamber");
             hudChamberName.textContent = card.getAttribute("data-name");
+            if (currentLevel === 1) {
+              hardenedResin.length = 0;
+              for (const d of resinDrops) d.active = false;
+            }
+            updateLevelGuide();
             playChime(554, 0.2);
             levelSelectModal.classList.remove("open");
           });
