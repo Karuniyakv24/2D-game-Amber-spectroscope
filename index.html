@@ -1765,6 +1765,115 @@
         }
       }
 
+      function drawLightBeams() {
+        const srcX = 138;
+        const srcY = 235;
+        const prismX = WORLD_WIDTH * 0.5;
+        const prismY = WORLD_HEIGHT - 218;
+        const pulse = 0.86 + Math.sin(state.time * 3.4) * 0.14 + state.pulseBoost * 0.35;
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        // 1. Incoming white-amber source beam traveling to the spectroscope
+        const inGrad = ctx.createLinearGradient(srcX, srcY, prismX, prismY);
+        inGrad.addColorStop(0, "rgba(255, 248, 214, 0.95)");
+        inGrad.addColorStop(0.55, "rgba(255, 212, 108, 0.72)");
+        inGrad.addColorStop(1, "rgba(255, 238, 172, 0.95)");
+
+        // Outer soft glow
+        ctx.strokeStyle = `rgba(255, 200, 90, ${0.26 * pulse})`;
+        ctx.lineWidth = 18 * pulse;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(srcX, srcY);
+        ctx.lineTo(prismX, prismY);
+        ctx.stroke();
+
+        // Crisp core beam
+        ctx.strokeStyle = inGrad;
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.moveTo(srcX, srcY);
+        ctx.lineTo(prismX, prismY);
+        ctx.stroke();
+
+        // Animated traveling photon pulse along incoming beam
+        const flowT = (state.time * 0.55) % 1;
+        const pulseX = srcX + (prismX - srcX) * flowT;
+        const pulseY = srcY + (prismY - srcY) * flowT;
+        const photon = ctx.createRadialGradient(pulseX, pulseY, 1, pulseX, pulseY, 26);
+        photon.addColorStop(0, "rgba(255, 255, 235, 0.95)");
+        photon.addColorStop(1, "rgba(255, 200, 90, 0)");
+        ctx.fillStyle = photon;
+        ctx.beginPath();
+        ctx.arc(pulseX, pulseY, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Refracted spectral bands exiting the spectroscope (Red, Yellow, Green, Blue)
+        const bands = [
+          { color: "255, 78, 72", targetY: prismY - 125, speed: 0.62, phase: 0.0 },   // Red
+          { color: "255, 222, 68", targetY: prismY - 44, speed: 0.72, phase: 0.25 }, // Yellow
+          { color: "78, 232, 128", targetY: prismY + 38, speed: 0.8, phase: 0.5 },   // Green
+          { color: "82, 178, 255", targetY: prismY + 120, speed: 0.9, phase: 0.75 }, // Blue
+        ];
+        const endX = WORLD_WIDTH - 132;
+
+        for (const b of bands) {
+          const wave = 0.82 + Math.sin(state.time * 3.1 + b.phase * Math.PI * 2) * 0.18 + state.pulseBoost * 0.3;
+
+          // Soft outer spectral glow
+          ctx.strokeStyle = `rgba(${b.color}, ${0.24 * wave})`;
+          ctx.lineWidth = 14 * wave;
+          ctx.beginPath();
+          ctx.moveTo(prismX, prismY);
+          ctx.lineTo(endX, b.targetY);
+          ctx.stroke();
+
+          // Bright core spectral band
+          ctx.strokeStyle = `rgba(${b.color}, ${0.88 * wave})`;
+          ctx.lineWidth = 3.6;
+          ctx.beginPath();
+          ctx.moveTo(prismX, prismY);
+          ctx.lineTo(endX, b.targetY);
+          ctx.stroke();
+
+          // Traveling light spark along each band
+          const bt = (state.time * b.speed + b.phase) % 1;
+          const sx = prismX + (endX - prismX) * bt;
+          const sy = prismY + (b.targetY - prismY) * bt;
+          const spark = ctx.createRadialGradient(sx, sy, 1, sx, sy, 18);
+          spark.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+          spark.addColorStop(0.45, `rgba(${b.color}, 0.7)`);
+          spark.addColorStop(1, `rgba(${b.color}, 0)`);
+          ctx.fillStyle = spark;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Light source emitter orb on left wall
+        const orbHalo = ctx.createRadialGradient(srcX, srcY, 4, srcX, srcY, 46);
+        orbHalo.addColorStop(0, "rgba(255, 250, 224, 0.95)");
+        orbHalo.addColorStop(0.4, "rgba(255, 198, 72, 0.45)");
+        orbHalo.addColorStop(1, "rgba(255, 160, 20, 0)");
+        ctx.fillStyle = orbHalo;
+        ctx.beginPath();
+        ctx.arc(srcX, srcY, 46, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        // Brass emitter ring around light source
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 212, 108, 0.75)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(srcX, srcY, 13, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       function render() {
         ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
         ctx.clearRect(0, 0, state.width, state.height);
@@ -1792,6 +1901,9 @@
           if (p.layer === "back") drawPillar(p);
         }
         ctx.restore();
+
+        // Animated light beam & spectral bands (Phase 6)
+        drawLightBeams();
 
         // Centerpiece Spectroscope Pedestal
         drawSpectroscopePedestal();
