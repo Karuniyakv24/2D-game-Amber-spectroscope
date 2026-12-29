@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AMBER SPECTROSCOPE</title>
+  <style>
+    :root {
+      --bg-void: #090604;
+      --amber-bright: #ffd36b;
+      --amber-gold: #f59e0b;
+      --amber-deep: #9a4a06;
+      --text-soft: rgba(255, 224, 150, 0.82);
+      --text-muted: rgba(255, 200, 120, 0.45);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text-soft);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #241306 0%, #110903 55%, #070402 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Minimal Phase 1 HUD overlay */
+    .hud-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 26px;
+    }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .game-title {
+      font-size: clamp(1.1rem, 2.6vw, 1.9rem);
+      font-weight: 700;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--amber-bright);
+      text-shadow:
+        0 0 12px rgba(245, 158, 11, 0.55),
+        0 2px 6px rgba(0, 0, 0, 0.85);
+    }
+
+    .game-subtitle {
+      font-size: clamp(0.68rem, 1.2vw, 0.82rem);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .hud-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(18, 10, 4, 0.55);
+      border: 1px solid rgba(255, 195, 75, 0.2);
+      backdrop-filter: blur(4px);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber-bright);
+      box-shadow: 0 0 10px var(--amber-gold);
+      animation: pulseDot 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.55; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas" aria-label="Amber Spectroscope Game Canvas"></canvas>
+
+    <div class="hud-overlay">
+      <div class="title-block">
+        <h1 class="game-title">Amber Spectroscope</h1>
+        <p class="game-subtitle">Phase 1 &middot; Fossilized Cavern Foundation</p>
+      </div>
+
+      <div class="hud-footer">
+        <div class="status-pill">
+          <span class="status-dot"></span>
+          <span>Cavern Online</span>
+        </div>
+        <span id="viewportInfo"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const viewportInfo = document.getElementById("viewportInfo");
+
+      // Logical world dimensions used for responsive scaling
+      const WORLD_WIDTH = 1280;
+      const WORLD_HEIGHT = 720;
+
+      const state = {
+        width: 0,
+        height: 0,
+        dpr: 1,
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
+        time: 0,
+        lastTimestamp: 0,
+        pointer: { x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT * 0.5, active: false },
+      };
+
+      // Deterministic pseudo-random helper so the cavern layout stays consistent
+      function createRng(seed) {
+        let s = seed >>> 0;
+        return () => {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          return s / 4294967296;
+        };
+      }
+
+      // Scene collections
+      let backRidgeTop = [];
+      let backRidgeBottom = [];
+      let midCeiling = [];
+      let midFloor = [];
+      let wallVeins = [];
+      let crystals = [];
+      let dustMotes = [];
+      let lightShafts = [];
+
+      function buildCavern() {
+        const rand = createRng(40921);
+
+        // Background rock silhouettes
+        backRidgeTop = generateRidge(28, 70, 145, rand, true);
+        backRidgeBottom = generateRidge(28, WORLD_HEIGHT - 145, WORLD_HEIGHT - 65, rand, false);
+
+        // Foreground framing cave walls (ceiling & floor)
+        midCeiling = generateRidge(36, 40, 130, rand, true);
+        midFloor = generateRidge(36, WORLD_HEIGHT - 130, WORLD_HEIGHT - 38, rand, false);
+
+        // Glowing amber veins running through the rock walls
+        wallVeins = [];
+        for (let i = 0; i < 16; i++) {
+          const isTop = i % 2 === 0;
+          const startX = rand() * WORLD_WIDTH;
+          const startY = isTop ? 15 + rand() * 75 : WORLD_HEIGHT - 95 + rand() * 75;
+          const segments = [];
+          let px = startX;
+          let py = startY;
+          const steps = 4 + Math.floor(rand() * 4);
+          for (let j = 0; j < steps; j++) {
+            px += (rand() - 0.5) * 60;
+            py += (isTop ? 1 : -1) * (10 + rand() * 22);
+            segments.push({ x: px, y: py });
+          }
+          wallVeins.push({
+            startX,
+            startY,
+            segments,
+            phase: rand() * Math.PI * 2,
+            width: 1.2 + rand() * 2,
+          });
+        }
+
+        // Golden fossilized amber crystals along floor, ceiling, and side walls
+        crystals = [];
+        const crystalSpots = [
+          // Floor clusters
+          { x: 150, y: WORLD_HEIGHT - 86, angle: -0.25, size: 68 },
+          { x: 185, y: WORLD_HEIGHT - 80, angle: 0.18, size: 48 },
+          { x: 350, y: WORLD_HEIGHT - 92, angle: -0.1, size: 54 },
+          { x: 640, y: WORLD_HEIGHT - 78, angle: 0.04, size: 78 },
+          { x: 682, y: WORLD_HEIGHT - 74, angle: 0.34, size: 46 },
+          { x: 598, y: WORLD_HEIGHT - 72, angle: -0.32, size: 42 },
+          { x: 930, y: WORLD_HEIGHT - 90, angle: 0.14, size: 60 },
+          { x: 1110, y: WORLD_HEIGHT - 84, angle: -0.22, size: 72 },
+          { x: 1146, y: WORLD_HEIGHT - 76, angle: 0.25, size: 44 },
+          // Ceiling clusters
+          { x: 240, y: 78, angle: Math.PI + 0.16, size: 52 },
+          { x: 470, y: 68, angle: Math.PI - 0.12, size: 62 },
+          { x: 820, y: 74, angle: Math.PI + 0.1, size: 56 },
+          { x: 1030, y: 80, angle: Math.PI - 0.22, size: 48 },
+          // Side wall clusters
+          { x: 58, y: 310, angle: Math.PI * 0.5 - 0.18, size: 64 },
+          { x: 62, y: 405, angle: Math.PI * 0.5 + 0.22, size: 44 },
+          { x: WORLD_WIDTH - 58, y: 340, angle: -Math.PI * 0.5 + 0.2, size: 66 },
+          { x: WORLD_WIDTH - 64, y: 430, angle: -Math.PI * 0.5 - 0.16, size: 46 },
+        ];
+
+        for (const spot of crystalSpots) {
+          crystals.push({
+            x: spot.x,
+            y: spot.y,
+            angle: spot.angle,
+            size: spot.size,
+            width: spot.size * (0.28 + rand() * 0.1),
+            hueShift: rand() * 14 - 7,
+            phase: rand() * Math.PI * 2,
+            speed: 0.8 + rand() * 0.9,
+          });
+        }
+
+        // Soft diagonal light shafts filtering through the cavern
+        lightShafts = [
+          { x: 280, width: 150, tilt: 210, alpha: 0.055 },
+          { x: 620, width: 220, tilt: 160, alpha: 0.075 },
+          { x: 960, width: 170, tilt: 130, alpha: 0.05 },
+        ];
+
+        // Floating amber dust motes
+        dustMotes = [];
+        for (let i = 0; i < 65; i++) {
+          dustMotes.push({
+            x: rand() * WORLD_WIDTH,
+            y: rand() * WORLD_HEIGHT,
+            radius: 0.9 + rand() * 2.4,
+            vy: -(6 + rand() * 14),
+            vx: (rand() - 0.5) * 10,
+            phase: rand() * Math.PI * 2,
+            alpha: 0.25 + rand() * 0.65,
+          });
+        }
+      }
+
+      function generateRidge(count, minY, maxY, rand, isTop) {
+        const pts = [];
+        for (let i = 0; i <= count; i++) {
+          const t = i / count;
+          const x = t * WORLD_WIDTH;
+          // Push edges inward slightly to frame the cave naturally
+          const edgeCurve = Math.pow(Math.abs(t - 0.5) * 2, 2.2) * (isTop ? 55 : -55);
+          const jagged = (rand() - 0.5) * (maxY - minY) * 0.85;
+          const base = (minY + maxY) * 0.5;
+          pts.push({ x, y: base + jagged + edgeCurve });
+        }
+        return pts;
+      }
+
+      function resizeCanvas() {
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        state.width = window.innerWidth;
+        state.height = window.innerHeight;
+
+        canvas.width = Math.floor(state.width * state.dpr);
+        canvas.height = Math.floor(state.height * state.dpr);
+
+        // Cover-style responsive scaling so the full screen is filled without distortion
+        const scaleX = state.width / WORLD_WIDTH;
+        const scaleY = state.height / WORLD_HEIGHT;
+        state.scale = Math.max(scaleX, scaleY);
+        state.offsetX = (state.width - WORLD_WIDTH * state.scale) * 0.5;
+        state.offsetY = (state.height - WORLD_HEIGHT * state.scale) * 0.5;
+
+        viewportInfo.textContent = `${state.width} × ${state.height}`;
+      }
+
+      function update(dt) {
+        state.time += dt;
+
+        for (const mote of dustMotes) {
+          mote.x += mote.vx * dt + Math.sin(state.time * 0.7 + mote.phase) * 5 * dt;
+          mote.y += mote.vy * dt;
+
+          if (mote.y < -10) {
+            mote.y = WORLD_HEIGHT + 10;
+            mote.x = (mote.x + WORLD_WIDTH * 0.37) % WORLD_WIDTH;
+          }
+          if (mote.x < -10) mote.x = WORLD_WIDTH + 10;
+          if (mote.x > WORLD_WIDTH + 10) mote.x = -10;
+        }
+      }
+
+      function drawBackground() {
+        // Deep underground amber cavern gradient
+        const bgGrad = ctx.createRadialGradient(
+          WORLD_WIDTH * 0.5,
+          WORLD_HEIGHT * 0.48,
+          60,
+          WORLD_WIDTH * 0.5,
+          WORLD_HEIGHT * 0.5,
+          WORLD_WIDTH * 0.72
+        );
+        bgGrad.addColorStop(0, "#381c07");
+        bgGrad.addColorStop(0.32, "#221004");
+        bgGrad.addColorStop(0.68, "#120802");
+        bgGrad.addColorStop(1, "#070301");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+        // Distant glowing wall aura
+        const pulse = 0.88 + Math.sin(state.time * 0.9) * 0.12;
+        const glowLeft = ctx.createRadialGradient(130, 360, 20, 130, 360, 360);
+        glowLeft.addColorStop(0, `rgba(245, 158, 11, ${0.14 * pulse})`);
+        glowLeft.addColorStop(1, "rgba(245, 158, 11, 0)");
+        ctx.fillStyle = glowLeft;
+        ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+        const glowRight = ctx.createRadialGradient(WORLD_WIDTH - 130, 360, 20, WORLD_WIDTH - 130, 360, 380);
+        glowRight.addColorStop(0, `rgba(255, 178, 45, ${0.13 * pulse})`);
+        glowRight.addColorStop(1, "rgba(255, 178, 45, 0)");
+        ctx.fillStyle = glowRight;
+        ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+      }
+
+      function drawLightShafts() {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < lightShafts.length; i++) {
+          const shaft = lightShafts[i];
+          const shimmer = 0.82 + Math.sin(state.time * 0.6 + i * 1.9) * 0.18;
+          const grad = ctx.createLinearGradient(shaft.x, 0, shaft.x + shaft.tilt, WORLD_HEIGHT);
+          grad.addColorStop(0, `rgba(255, 205, 95, ${shaft.alpha * shimmer})`);
+          grad.addColorStop(0.55, `rgba(245, 150, 20, ${shaft.alpha * 0.45 * shimmer})`);
+          grad.addColorStop(1, "rgba(245, 150, 20, 0)");
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(shaft.x - shaft.width * 0.4, 0);
+          ctx.lineTo(shaft.x + shaft.width * 0.4, 0);
+          ctx.lineTo(shaft.x + shaft.tilt + shaft.width * 0.85, WORLD_HEIGHT);
+          ctx.lineTo(shaft.x + shaft.tilt - shaft.width * 0.35, WORLD_HEIGHT);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawRockRidge(points, isTop, fillStyle, strokeStyle) {
+        ctx.beginPath();
+        if (isTop) {
+          ctx.moveTo(0, 0);
+          for (const p of points) ctx.lineTo(p.x, p.y);
+          ctx.lineTo(WORLD_WIDTH, 0);
+        } else {
+          ctx.moveTo(0, WORLD_HEIGHT);
+          for (const p of points) ctx.lineTo(p.x, p.y);
+          ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+        }
+        ctx.closePath();
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+
+        if (strokeStyle) {
+          ctx.beginPath();
+          points.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      function drawWallVeins() {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (const vein of wallVeins) {
+          const glow = 0.42 + Math.sin(state.time * 1.4 + vein.phase) * 0.28;
+          ctx.beginPath();
+          ctx.moveTo(vein.startX, vein.startY);
+          for (const seg of vein.segments) {
+            ctx.lineTo(seg.x, seg.y);
+          }
+          ctx.strokeStyle = `rgba(255, 168, 32, ${glow * 0.45})`;
+          ctx.lineWidth = vein.width * 3.2;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(255, 224, 130, ${glow})`;
+          ctx.lineWidth = vein.width;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawSideWalls() {
+        // Left rocky frame
+        const leftGrad = ctx.createLinearGradient(0, 0, 140, 0);
+        leftGrad.addColorStop(0, "#080402");
+        leftGrad.addColorStop(1, "#1c0e05");
+        ctx.fillStyle = leftGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(96, 0);
+        ctx.lineTo(68, 160);
+        ctx.lineTo(84, 310);
+        ctx.lineTo(54, 460);
+        ctx.lineTo(88, 600);
+        ctx.lineTo(110, WORLD_HEIGHT);
+        ctx.lineTo(0, WORLD_HEIGHT);
+        ctx.closePath();
+        ctx.fill();
+
+        // Right rocky frame
+        const rightGrad = ctx.createLinearGradient(WORLD_WIDTH, 0, WORLD_WIDTH - 140, 0);
+        rightGrad.addColorStop(0, "#080402");
+        rightGrad.addColorStop(1, "#1c0e05");
+        ctx.fillStyle = rightGrad;
+        ctx.beginPath();
+        ctx.moveTo(WORLD_WIDTH, 0);
+        ctx.lineTo(WORLD_WIDTH - 102, 0);
+        ctx.lineTo(WORLD_WIDTH - 72, 175);
+        ctx.lineTo(WORLD_WIDTH - 88, 340);
+        ctx.lineTo(WORLD_WIDTH - 58, 480);
+        ctx.lineTo(WORLD_WIDTH - 92, 620);
+        ctx.lineTo(WORLD_WIDTH - 115, WORLD_HEIGHT);
+        ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawCrystal(c) {
+        const pulse = 0.8 + Math.sin(state.time * c.speed + c.phase) * 0.2;
+        const h = c.size;
+        const w = c.width;
+
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.angle);
+
+        // Soft outer amber halo
+        const halo = ctx.createRadialGradient(0, -h * 0.45, 2, 0, -h * 0.45, h * 1.15);
+        halo.addColorStop(0, `rgba(255, 198, 70, ${0.32 * pulse})`);
+        halo.addColorStop(0.5, `rgba(245, 145, 10, ${0.12 * pulse})`);
+        halo.addColorStop(1, "rgba(245, 145, 10, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, -h * 0.45, h * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Main faceted crystal body
+        const bodyGrad = ctx.createLinearGradient(-w, 0, w, -h);
+        bodyGrad.addColorStop(0, `hsl(${32 + c.hueShift}, 92%, 28%)`);
+        bodyGrad.addColorStop(0.45, `hsl(${38 + c.hueShift}, 96%, 52%)`);
+        bodyGrad.addColorStop(1, `hsl(${46 + c.hueShift}, 100%, 78%)`);
+
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.55, 0);
+        ctx.lineTo(-w * 0.72, -h * 0.62);
+        ctx.lineTo(0, -h);
+        ctx.lineTo(w * 0.72, -h * 0.62);
+        ctx.lineTo(w * 0.55, 0);
+        ctx.closePath();
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+
+        // Bright inner facet highlight
+        ctx.beginPath();
+        ctx.moveTo(0, -h);
+        ctx.lineTo(-w * 0.72, -h * 0.62);
+        ctx.lineTo(-w * 0.14, -h * 0.55);
+        ctx.lineTo(0, 0);
+        ctx.lineTo(w * 0.18, -h * 0.6);
+        ctx.closePath();
+        ctx.fillStyle = `rgba(255, 240, 185, ${0.28 * pulse})`;
+        ctx.fill();
+
+        // Crisp rim highlight
+        ctx.strokeStyle = `rgba(255, 232, 165, ${0.55 * pulse})`;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.72, -h * 0.62);
+        ctx.lineTo(0, -h);
+        ctx.lineTo(w * 0.72, -h * 0.62);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawDustMotes() {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (const m of dustMotes) {
+          const twinkle = 0.65 + Math.sin(state.time * 2.1 + m.phase) * 0.35;
+          const alpha = m.alpha * twinkle;
+          const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.radius * 3.2);
+          g.addColorStop(0, `rgba(255, 230, 150, ${alpha})`);
+          g.addColorStop(0.5, `rgba(245, 165, 30, ${alpha * 0.35})`);
+          g.addColorStop(1, "rgba(245, 165, 30, 0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.radius * 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawVignette() {
+        const vig = ctx.createRadialGradient(
+          WORLD_WIDTH * 0.5,
+          WORLD_HEIGHT * 0.5,
+          WORLD_HEIGHT * 0.32,
+          WORLD_WIDTH * 0.5,
+          WORLD_HEIGHT * 0.5,
+          WORLD_WIDTH * 0.66
+        );
+        vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+        vig.addColorStop(1, "rgba(4, 2, 1, 0.72)");
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+      }
+
+      function render() {
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        ctx.clearRect(0, 0, state.width, state.height);
+
+        // Apply responsive world transform
+        ctx.save();
+        ctx.translate(state.offsetX, state.offsetY);
+        ctx.scale(state.scale, state.scale);
+
+        drawBackground();
+        drawLightShafts();
+
+        // Distant cave ridges
+        drawRockRidge(backRidgeTop, true, "#1b0d04");
+        drawRockRidge(backRidgeBottom, false, "#190c03");
+
+        // Midground glowing walls
+        drawRockRidge(midCeiling, true, "#100703", "rgba(255, 178, 52, 0.22)");
+        drawRockRidge(midFloor, false, "#0f0602", "rgba(255, 178, 52, 0.25)");
+        drawSideWalls();
+        drawWallVeins();
+
+        // Fossilized golden amber crystals
+        for (const c of crystals) {
+          drawCrystal(c);
+        }
+
+        // Drifting particles & atmospheric vignette
+        drawDustMotes();
+        drawVignette();
+
+        ctx.restore();
+      }
+
+      function gameLoop(timestamp) {
+        if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
+        state.lastTimestamp = timestamp;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      function init() {
+        buildCavern();
+        resizeCanvas();
+        window.addEventListener("resize", resizeCanvas);
+        requestAnimationFrame(gameLoop);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
