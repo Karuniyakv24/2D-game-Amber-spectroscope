@@ -801,6 +801,8 @@
       let elementalLocks = [];
       let conveyors = [];
       let beltObjects = [];
+      let resinDrops = [];
+      let playerHitTimer = 0;
 
       function generateRidge(count, minY, maxY, rand, isTop, curveAmp) {
         const pts = [];
@@ -1001,6 +1003,14 @@
           { beltIndex: 1, x: WORLD_WIDTH - 335, r: 10, phase: 2.7 },
         ];
 
+        // Falling amber-resin hazard drops from selected cave ceiling locations
+        resinDrops = [
+          { x: 245, y: 82, startY: 82, vy: 0, speed: 255, delay: 0.6, timer: 0.6, active: false, r: 9 },
+          { x: 515, y: 74, startY: 74, vy: 0, speed: 290, delay: 1.8, timer: 1.8, active: false, r: 10 },
+          { x: 765, y: 76, startY: 76, vy: 0, speed: 275, delay: 2.6, timer: 2.6, active: false, r: 9 },
+          { x: 1020, y: 82, startY: 82, vy: 0, speed: 265, delay: 1.2, timer: 1.2, active: false, r: 10 },
+        ];
+
         // Drifting glowing particles
         dustMotes = [];
         for (let i = 0; i < 90; i++) {
@@ -1037,6 +1047,45 @@
         state.pulseBoost = Math.max(0, state.pulseBoost - dt * 0.85);
         if (beltReversalFlash > 0) {
           beltReversalFlash = Math.max(0, beltReversalFlash - dt);
+        }
+        if (playerHitTimer > 0) {
+          playerHitTimer = Math.max(0, playerHitTimer - dt);
+        }
+
+        // Update falling amber-resin hazard drops & player collision
+        for (const d of resinDrops) {
+          if (!d.active) {
+            d.timer -= dt;
+            if (d.timer <= 0) {
+              d.active = true;
+              d.y = d.startY;
+              d.vy = d.speed * 0.45;
+            }
+          } else {
+            d.vy += 420 * dt;
+            d.y += d.vy * dt;
+
+            // Player collision check (capsule approximated around torso)
+            if (state.inGame && playerHitTimer <= 0) {
+              const hitX = Math.abs(d.x - player.x) < 20 + d.r;
+              const hitY = d.y + d.r > player.y - 62 && d.y - d.r < player.y;
+              if (hitX && hitY) {
+                playerHitTimer = 1.0;
+                player.vx = (player.x < d.x ? -1 : 1) * 240;
+                player.vy = -210;
+                player.onGround = false;
+                d.active = false;
+                d.timer = 1.6 + Math.random() * 1.1;
+                playChime(180, 0.28);
+                continue;
+              }
+            }
+
+            if (d.y > PLAYER_GROUND_Y + 4) {
+              d.active = false;
+              d.timer = 1.4 + Math.random() * 1.4;
+            }
+          }
         }
         for (const lock of elementalLocks) {
           if (lock.warningTimer > 0) lock.warningTimer = Math.max(0, lock.warningTimer - dt);
@@ -1664,6 +1713,9 @@
         ctx.restore();
 
         ctx.save();
+        if (playerHitTimer > 0 && Math.floor(state.time * 18) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
         ctx.translate(px, py + bobY);
         ctx.scale(dir, 1);
 
@@ -2280,6 +2332,45 @@
         }
       }
 
+      function drawResinDrops() {
+        for (const d of resinDrops) {
+          // Subtle warning drip bead at ceiling when charging
+          if (!d.active) {
+            const charge = Math.max(0.2, 1 - d.timer / 2.2);
+            ctx.save();
+            ctx.fillStyle = `rgba(255, 138, 28, ${0.45 + charge * 0.45})`;
+            ctx.beginPath();
+            ctx.arc(d.x, d.startY + 4, 3 + charge * 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            continue;
+          }
+
+          // Falling glowing teardrop hazard
+          ctx.save();
+          const halo = ctx.createRadialGradient(d.x, d.y, 2, d.x, d.y, 24);
+          halo.addColorStop(0, "rgba(255, 148, 32, 0.65)");
+          halo.addColorStop(1, "rgba(255, 92, 16, 0)");
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, 24, 0, Math.PI * 2);
+          ctx.fill();
+
+          const grad = ctx.createLinearGradient(d.x, d.y - d.r * 1.6, d.x, d.y + d.r);
+          grad.addColorStop(0, "#ffe484");
+          grad.addColorStop(0.55, "#ff7b14");
+          grad.addColorStop(1, "#a62a03");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(d.x, d.y - d.r * 1.8);
+          ctx.quadraticCurveTo(d.x + d.r * 1.25, d.y + d.r * 0.15, d.x, d.y + d.r);
+          ctx.quadraticCurveTo(d.x - d.r * 1.25, d.y + d.r * 0.15, d.x, d.y - d.r * 1.8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       function render() {
         ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
         ctx.clearRect(0, 0, state.width, state.height);
@@ -2323,8 +2414,9 @@
         drawInteractives();
         drawElementalLocks();
 
-        // Playable explorer character
+        // Playable explorer character & falling amber-resin hazards
         drawPlayer();
+        drawResinDrops();
 
         // Foreground ancient pillars & glowing runes
         const pFront = parallaxOffset(24);
