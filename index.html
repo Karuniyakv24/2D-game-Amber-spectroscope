@@ -636,6 +636,10 @@
               <span class="level-num">IV</span>
               <span class="level-name">Resin Rush</span>
             </button>
+            <button class="level-card" data-level="5" data-chamber="Level 5" data-name="The Elemental Core" type="button" style="grid-column: span 2;">
+              <span class="level-num">V</span>
+              <span class="level-name">The Elemental Core (Final)</span>
+            </button>
           </div>
         </div>
       </div>
@@ -719,6 +723,14 @@
           levelGuide.textContent = "Level 4: Resin Rush — 4 Nodes [1][2][3][4], fast resin drops & reversals! Beat the countdown timer!";
           return;
         }
+        if (currentLevel === 5) {
+          if (state.doorUnlocked) {
+            levelGuide.textContent = "VICTORY! All absorption lines matched — The Elemental Core is UNLOCKED!";
+          } else {
+            levelGuide.textContent = "Level 5: The Elemental Core — 5 Nodes [1]-[5], rapid reversals & hazards! Match RED → GREEN → BLUE.";
+          }
+          return;
+        }
         if (state.doorUnlocked) {
           levelGuide.textContent = "Level 1 Complete! Elemental Door Unlocked — select Level 2 for more challenge.";
         } else if (!state.spectroscopeActive) {
@@ -760,19 +772,19 @@
         });
 
         // Scale difficulty by level
-        const beltSpeed = currentLevel === 1 ? 58 : currentLevel === 2 ? 96 : currentLevel === 3 ? 124 : 148;
+        const beltSpeed = currentLevel === 1 ? 58 : currentLevel === 2 ? 96 : currentLevel === 3 ? 124 : currentLevel === 4 ? 148 : 172;
         conveyors.forEach((b, i) => {
           b.speed = beltSpeed;
           b.dir = i === 0 ? 1 : -1;
         });
 
-        const dropSpeedMult = currentLevel === 2 ? 1.18 : currentLevel === 3 ? 1.38 : currentLevel === 4 ? 1.65 : 1;
+        const dropSpeedMult = currentLevel === 2 ? 1.18 : currentLevel === 3 ? 1.38 : currentLevel === 4 ? 1.65 : currentLevel === 5 ? 1.85 : 1;
         resinDrops.forEach((d, idx) => {
           d.active = false;
           d.y = d.startY;
           d.vy = 0;
           d.speed = (255 + idx * 12) * dropSpeedMult;
-          d.timer = (currentLevel === 4 ? 0.45 : 0.7) + idx * 0.42;
+          d.timer = (currentLevel >= 4 ? 0.42 : 0.7) + idx * 0.38;
         });
 
         levelTimeLeft = 45;
@@ -789,8 +801,9 @@
         if (activationCounter) {
           activationCounter.textContent = `ACT: ${spectroscopeActivations}`;
         }
-        // Level 1 (Amber Awakening) disables conveyor reversals so players can learn calmly
-        if (currentLevel > 1 && spectroscopeActivations % 3 === 0) {
+        // Level 1 disables reversals; Level 5 reverses every 2nd activation; others every 3rd
+        const reversalInterval = currentLevel === 5 ? 2 : 3;
+        if (currentLevel > 1 && spectroscopeActivations % reversalInterval === 0) {
           for (const belt of conveyors) {
             belt.dir *= -1;
           }
@@ -1052,12 +1065,13 @@
           { x: WORLD_WIDTH * 0.5 - 125, y: WORLD_HEIGHT - 290, w: 250, h: 22, baseX: WORLD_WIDTH * 0.5 - 125, moveRange: 95, moveSpeed: 1.15 },
         ];
 
-        // Four-node interactive spectroscope mechanism (Nodes III & IV unlock in Levels 3 & 4)
+        // Five-node interactive spectroscope mechanism (Nodes III, IV, V unlock in Levels 3, 4, 5)
         interactives = [
           { id: "leftMirror", keyHint: "1", x: 285, y: WORLD_HEIGHT - 228, r: 26, active: false, mode: 0, label: "Node I" },
           { id: "rightMirror", keyHint: "2", x: WORLD_WIDTH - 285, y: WORLD_HEIGHT - 228, r: 26, active: false, mode: 0, label: "Node II" },
           { id: "upperMirror", keyHint: "3", x: WORLD_WIDTH * 0.5, y: WORLD_HEIGHT - 332, r: 24, active: false, mode: 0, label: "Node III", levelMin: 3 },
           { id: "farLeftMirror", keyHint: "4", x: WORLD_WIDTH * 0.5 - 155, y: WORLD_HEIGHT - 375, r: 22, active: false, mode: 0, label: "Node IV", levelMin: 4 },
+          { id: "farRightMirror", keyHint: "5", x: WORLD_WIDTH * 0.5 + 155, y: WORLD_HEIGHT - 375, r: 22, active: false, mode: 0, label: "Node V", levelMin: 5 },
         ];
 
         // Elemental locks with absorption line patterns (click to match colored band)
@@ -2730,8 +2744,8 @@
                 return;
               }
               if (lock.matched) return;
-              // Level 3 requires matching in exact sequence: Ember (RED) -> Vital (GREEN) -> Aether (BLUE)
-              if (currentLevel === 3) {
+              // Levels 3 & 5 require matching in exact sequence: Ember (RED) -> Vital (GREEN) -> Aether (BLUE)
+              if (currentLevel === 3 || currentLevel === 5) {
                 const prevUnmatched = elementalLocks.slice(0, li).some((p) => !p.matched);
                 if (prevUnmatched) {
                   lock.warningTimer = 0.7;
@@ -2775,6 +2789,7 @@
           if (e.code === "Digit2" && state.inGame) activateNode(interactives[1]);
           if (e.code === "Digit3" && state.inGame && currentLevel >= 3) activateNode(interactives[2]);
           if (e.code === "Digit4" && state.inGame && currentLevel >= 4) activateNode(interactives[3]);
+          if (e.code === "Digit5" && state.inGame && currentLevel >= 5) activateNode(interactives[4]);
           if (e.code === "KeyF" && state.inGame) {
             state.spectroscopeActive = !state.spectroscopeActive;
             state.pulseBoost = 1;
