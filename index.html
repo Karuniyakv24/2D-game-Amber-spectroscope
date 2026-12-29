@@ -613,6 +613,20 @@
       </div>
     </div>
 
+    <!-- Game Over Modal -->
+    <div class="modal-backdrop" id="gameOverModal" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+      <div class="modal-card" style="text-align:center;">
+        <div class="modal-header" style="justify-content:center;">
+          <h2 class="modal-title" id="gameOverTitle" style="color:#ff8a75;">Game Over</h2>
+        </div>
+        <div class="modal-body" style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+          <p>All lives were lost to the amber-resin hazards.</p>
+          <p style="color:#ffe184;font-weight:700;letter-spacing:0.12em;" id="gameOverScore">SCORE: 0</p>
+          <button class="menu-btn primary" id="retryLevelBtn" type="button" style="width:200px;">&#8635; Retry Level</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Level Selection Modal -->
     <div class="modal-backdrop" id="levelSelectModal" role="dialog" aria-modal="true" aria-labelledby="levelSelectTitle">
       <div class="modal-card">
@@ -865,6 +879,9 @@
       const hudChamberName = document.getElementById("hudChamberName");
       const howToPlayModal = document.getElementById("howToPlayModal");
       const levelSelectModal = document.getElementById("levelSelectModal");
+      const gameOverModal = document.getElementById("gameOverModal");
+      const gameOverScore = document.getElementById("gameOverScore");
+      const retryLevelBtn = document.getElementById("retryLevelBtn");
 
       let soundEnabled = true;
       let audioCtx = null;
@@ -1287,8 +1304,12 @@
                 d.timer = 1.6 + Math.random() * 1.1;
                 playChime(180, 0.28);
                 if (lives <= 0) {
-                  resetLevelState();
-                  if (levelGuide) levelGuide.textContent = "Out of lives! Level reset — watch the falling resin!";
+                  state.inGame = false;
+                  keys.left = false;
+                  keys.right = false;
+                  keys.jump = false;
+                  if (gameOverScore) gameOverScore.textContent = `SCORE: ${score}`;
+                  if (gameOverModal) gameOverModal.classList.add("open");
                 }
                 continue;
               }
@@ -2970,6 +2991,15 @@
                 levelGuide.textContent = "Hint: All locks are matched and the Elemental Door is unlocked! Open Level Selection for the next level.";
               }
             }
+          });
+        }
+
+        if (retryLevelBtn) {
+          retryLevelBtn.addEventListener("click", () => {
+            playChime(528, 0.22);
+            if (gameOverModal) gameOverModal.classList.remove("open");
+            resetLevelState();
+            state.inGame = true;
           });
         }
 
