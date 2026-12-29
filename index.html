@@ -633,7 +633,7 @@
           </div>
           <div class="gem-counter" title="Amber Shards Discovered">
             <span class="gem-icon"></span>
-            <span>0 / 3</span>
+            <span id="shardCounter">0 / 3</span>
           </div>
         </div>
       </div>
@@ -664,6 +664,7 @@
       const soundIcon = document.getElementById("soundIcon");
       const soundLabel = document.getElementById("soundLabel");
       const backToMenuBtn = document.getElementById("backToMenuBtn");
+      const shardCounter = document.getElementById("shardCounter");
       const hudChamberLabel = document.getElementById("hudChamberLabel");
       const hudChamberName = document.getElementById("hudChamberName");
       const howToPlayModal = document.getElementById("howToPlayModal");
@@ -771,6 +772,7 @@
       let vines = [];
       let platforms = [];
       let interactives = [];
+      let elementalLocks = [];
 
       function generateRidge(count, minY, maxY, rand, isTop, curveAmp) {
         const pts = [];
@@ -914,6 +916,50 @@
           { id: "rightMirror", keyHint: "2", x: WORLD_WIDTH - 285, y: WORLD_HEIGHT - 228, r: 26, active: false, mode: 0, label: "Node II" },
         ];
 
+        // Elemental locks with absorption line patterns (click to match colored band)
+        const bandCycle = ["RED", "YELLOW", "GREEN", "BLUE"];
+        elementalLocks = [
+          {
+            id: "ember",
+            x: WORLD_WIDTH - 118,
+            y: 265,
+            requiredBand: "RED",
+            requiredRgb: "255, 78, 72",
+            selectedIndex: 1, // starts on YELLOW (mismatch until changed)
+            bandCycle,
+            lines: [0.18, 0.42, 0.72],
+            matched: false,
+            warningTimer: 0,
+            label: "Ember Lock",
+          },
+          {
+            id: "vital",
+            x: WORLD_WIDTH - 118,
+            y: 380,
+            requiredBand: "GREEN",
+            requiredRgb: "78, 232, 128",
+            selectedIndex: 3, // starts on BLUE
+            bandCycle,
+            lines: [0.25, 0.55, 0.8],
+            matched: false,
+            warningTimer: 0,
+            label: "Vital Lock",
+          },
+          {
+            id: "aether",
+            x: WORLD_WIDTH - 118,
+            y: 495,
+            requiredBand: "BLUE",
+            requiredRgb: "82, 178, 255",
+            selectedIndex: 0, // starts on RED
+            bandCycle,
+            lines: [0.15, 0.36, 0.62, 0.86],
+            matched: false,
+            warningTimer: 0,
+            label: "Aether Lock",
+          },
+        ];
+
         // Drifting glowing particles
         dustMotes = [];
         for (let i = 0; i < 90; i++) {
@@ -948,6 +994,9 @@
       function update(dt) {
         state.time += dt;
         state.pulseBoost = Math.max(0, state.pulseBoost - dt * 0.85);
+        for (const lock of elementalLocks) {
+          if (lock.warningTimer > 0) lock.warningTimer = Math.max(0, lock.warningTimer - dt);
+        }
 
         // Smooth pointer tracking
         state.pointer.x += (state.pointer.targetX - state.pointer.x) * Math.min(1, dt * 6);
@@ -1880,6 +1929,88 @@
         ctx.restore();
       }
 
+      function getBandRgb(name) {
+        if (name === "RED") return "255, 78, 72";
+        if (name === "YELLOW") return "255, 222, 68";
+        if (name === "GREEN") return "78, 232, 128";
+        return "82, 178, 255";
+      }
+
+      function drawElementalLocks() {
+        for (const lock of elementalLocks) {
+          const shakeX = lock.warningTimer > 0 ? Math.sin(state.time * 55) * 5 * (lock.warningTimer / 0.65) : 0;
+          const lx = lock.x + shakeX;
+          const ly = lock.y;
+          const selectedBand = lock.bandCycle[lock.selectedIndex];
+          const selectedRgb = getBandRgb(selectedBand);
+
+          ctx.save();
+          // Green glow when matched, red warning glow when incorrect
+          if (lock.matched) {
+            const g = ctx.createRadialGradient(lx, ly, 8, lx, ly, 58);
+            g.addColorStop(0, "rgba(72, 235, 130, 0.62)");
+            g.addColorStop(1, "rgba(72, 235, 130, 0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(lx, ly, 58, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (lock.warningTimer > 0) {
+            const w = ctx.createRadialGradient(lx, ly, 8, lx, ly, 58);
+            w.addColorStop(0, `rgba(255, 72, 64, ${0.72 * (lock.warningTimer / 0.65)})`);
+            w.addColorStop(1, "rgba(255, 72, 64, 0)");
+            ctx.fillStyle = w;
+            ctx.beginPath();
+            ctx.arc(lx, ly, 58, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Lock housing
+          ctx.fillStyle = lock.matched ? "rgba(18, 44, 24, 0.92)" : "rgba(26, 15, 7, 0.92)";
+          ctx.strokeStyle = lock.matched
+            ? "rgba(92, 245, 148, 0.9)"
+            : lock.warningTimer > 0
+              ? "rgba(255, 92, 82, 0.95)"
+              : `rgba(${lock.requiredRgb}, 0.62)`;
+          ctx.lineWidth = lock.matched || lock.warningTimer > 0 ? 2.6 : 1.8;
+          ctx.beginPath();
+          ctx.roundRect(lx - 42, ly - 34, 84, 68, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          // Absorption spectrum strip (colored bar with dark vertical absorption lines)
+          const stripX = lx - 32;
+          const stripY = ly - 10;
+          const stripW = 64;
+          const stripH = 16;
+          ctx.fillStyle = `rgb(${lock.requiredRgb})`;
+          ctx.fillRect(stripX, stripY, stripW, stripH);
+
+          ctx.fillStyle = "rgba(10, 6, 4, 0.9)";
+          for (const pos of lock.lines) {
+            ctx.fillRect(stripX + stripW * pos, stripY, 3, stripH);
+          }
+
+          // Selected band dot & label
+          ctx.fillStyle = `rgb(${selectedRgb})`;
+          ctx.beginPath();
+          ctx.arc(lx - 22, ly + 18, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillStyle = lock.matched ? "#9effc0" : "rgba(255, 236, 180, 0.88)";
+          ctx.fillText(lock.matched ? "MATCHED" : selectedBand, lx - 12, ly + 22);
+
+          // Lock title above box
+          ctx.textAlign = "center";
+          ctx.font = "600 10px 'Segoe UI', system-ui, sans-serif";
+          ctx.fillStyle = lock.matched ? "#8ef5b5" : `rgba(${lock.requiredRgb}, 0.9)`;
+          ctx.fillText(lock.label, lx, ly - 18);
+
+          ctx.restore();
+        }
+      }
+
       function render() {
         ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
         ctx.clearRect(0, 0, state.width, state.height);
@@ -1914,9 +2045,10 @@
         // Centerpiece Spectroscope Pedestal
         drawSpectroscopePedestal();
 
-        // Single-screen platforms & interactive amber nodes
+        // Single-screen platforms, interactive amber nodes & elemental locks
         drawPlatforms();
         drawInteractives();
+        drawElementalLocks();
 
         // Playable explorer character
         drawPlayer();
@@ -1990,6 +2122,30 @@
           for (const obj of interactives) {
             if (Math.hypot(wx - obj.x, wy - obj.y) < 42) {
               activateNode(obj);
+              break;
+            }
+          }
+          // Click elemental locks to cycle & match absorption line color bands
+          for (const lock of elementalLocks) {
+            if (Math.abs(wx - lock.x) < 46 && Math.abs(wy - lock.y) < 38) {
+              if (!state.spectroscopeActive) {
+                lock.warningTimer = 0.65;
+                playChime(210, 0.25);
+                return;
+              }
+              if (lock.matched) return;
+              lock.selectedIndex = (lock.selectedIndex + 1) % lock.bandCycle.length;
+              const chosen = lock.bandCycle[lock.selectedIndex];
+              if (chosen === lock.requiredBand) {
+                lock.matched = true;
+                state.pulseBoost = 0.9;
+                playChime(784, 0.35);
+                const count = elementalLocks.filter((l) => l.matched).length;
+                if (shardCounter) shardCounter.textContent = `${count} / ${elementalLocks.length}`;
+              } else {
+                lock.warningTimer = 0.65;
+                playChime(220, 0.22);
+              }
               break;
             }
           }
