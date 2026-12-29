@@ -426,6 +426,12 @@
       box-shadow: 0 0 20px rgba(255, 195, 65, 0.3);
     }
 
+    .level-card.locked {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.6);
+    }
+
     .level-num {
       font-size: 1.25rem;
       font-weight: 700;
@@ -748,6 +754,22 @@
       let elapsedTime = 0;
       let score = 0;
       let lives = 3;
+      const STORAGE_KEY = "amberSpectroscopeUnlockedLevel";
+      let maxUnlockedLevel = 1;
+      try {
+        const saved = parseInt(localStorage.getItem(STORAGE_KEY), 10);
+        if (saved >= 1 && saved <= 5) maxUnlockedLevel = saved;
+      } catch (_) {}
+
+      function refreshLevelLocksUI() {
+        document.querySelectorAll(".level-card").forEach((card) => {
+          const lvl = parseInt(card.getAttribute("data-level"), 10) || 1;
+          const isLocked = lvl > maxUnlockedLevel;
+          card.classList.toggle("locked", isLocked);
+          card.disabled = isLocked;
+          card.title = isLocked ? `Complete Level ${lvl - 1} to unlock` : "";
+        });
+      }
 
       function updateHudExtras() {
         if (scoreDisplay) scoreDisplay.textContent = `SCORE: ${score}`;
@@ -2844,6 +2866,7 @@
       function init() {
         buildScene();
         resizeCanvas();
+        refreshLevelLocksUI();
 
         window.addEventListener("resize", resizeCanvas);
         window.addEventListener("pointermove", (e) => updatePointer(e.clientX, e.clientY));
@@ -2909,6 +2932,16 @@
                   updateLevelGuide();
                   if (flawlessBonus > 0 && levelGuide) {
                     levelGuide.textContent += ` (+${flawlessBonus} Flawless Bonus!)`;
+                  }
+                  if (currentLevel < 5 && currentLevel + 1 > maxUnlockedLevel) {
+                    maxUnlockedLevel = currentLevel + 1;
+                    try {
+                      localStorage.setItem(STORAGE_KEY, String(maxUnlockedLevel));
+                    } catch (_) {}
+                    refreshLevelLocksUI();
+                    if (levelGuide) {
+                      levelGuide.textContent = `Level ${currentLevel} Complete! Level ${maxUnlockedLevel} UNLOCKED!`;
+                    }
                   }
                 }
               } else {
@@ -3036,9 +3069,11 @@
 
         document.querySelectorAll(".level-card").forEach((card) => {
           card.addEventListener("click", () => {
+            const lvl = parseInt(card.getAttribute("data-level"), 10) || 1;
+            if (lvl > maxUnlockedLevel) return;
             document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("selected"));
             card.classList.add("selected");
-            currentLevel = parseInt(card.getAttribute("data-level"), 10) || 1;
+            currentLevel = lvl;
             hudChamberLabel.textContent = card.getAttribute("data-chamber");
             hudChamberName.textContent = card.getAttribute("data-name");
             resetLevelState();
