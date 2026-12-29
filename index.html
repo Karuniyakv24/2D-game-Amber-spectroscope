@@ -671,11 +671,22 @@
       const shardCounter = document.getElementById("shardCounter");
       const activationCounter = document.getElementById("activationCounter");
       let spectroscopeActivations = 0;
+      let beltReversalFlash = 0;
 
       function incrementActivations() {
         spectroscopeActivations += 1;
         if (activationCounter) {
           activationCounter.textContent = `ACT: ${spectroscopeActivations}`;
+        }
+        // Every 3rd spectroscope activation reverses adjacent conveyor belts
+        if (spectroscopeActivations % 3 === 0) {
+          for (const belt of conveyors) {
+            belt.dir *= -1;
+          }
+          beltReversalFlash = 1.4;
+          state.pulseBoost = 1.0;
+          playChime(320, 0.2);
+          setTimeout(() => playChime(480, 0.28), 110);
         }
       }
       const hudChamberLabel = document.getElementById("hudChamberLabel");
@@ -1024,6 +1035,9 @@
       function update(dt) {
         state.time += dt;
         state.pulseBoost = Math.max(0, state.pulseBoost - dt * 0.85);
+        if (beltReversalFlash > 0) {
+          beltReversalFlash = Math.max(0, beltReversalFlash - dt);
+        }
         for (const lock of elementalLocks) {
           if (lock.warningTimer > 0) lock.warningTimer = Math.max(0, lock.warningTimer - dt);
         }
@@ -2159,15 +2173,43 @@
       }
 
       function drawConveyors() {
+        const flashRatio = beltReversalFlash > 0 ? beltReversalFlash / 1.4 : 0;
+
         for (const belt of conveyors) {
+          // Reversal flash halo when direction flips on every 3rd activation
+          if (flashRatio > 0) {
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 118, 64, ${0.85 * flashRatio})`;
+            ctx.lineWidth = 6 * flashRatio;
+            ctx.beginPath();
+            ctx.roundRect(belt.x - 4, belt.y - 4, belt.w + 8, belt.h + 8, 9);
+            ctx.stroke();
+            ctx.restore();
+          }
+
           // Belt frame
           ctx.fillStyle = "#1b1007";
-          ctx.strokeStyle = "rgba(245, 179, 66, 0.5)";
+          ctx.strokeStyle = flashRatio > 0
+            ? `rgba(255, 145, 72, ${0.5 + 0.5 * flashRatio})`
+            : "rgba(245, 179, 66, 0.5)";
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.roundRect(belt.x, belt.y, belt.w, belt.h, 7);
           ctx.fill();
           ctx.stroke();
+
+          // Visible direction indicator badge above each belt
+          ctx.save();
+          ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
+          ctx.textAlign = "center";
+          const arrow = belt.dir > 0 ? ">>> RIGHT" : "LEFT <<<";
+          ctx.fillStyle = flashRatio > 0 ? "#ffae66" : "rgba(255, 224, 140, 0.72)";
+          ctx.fillText(
+            flashRatio > 0 ? `REVERSED! ${arrow}` : arrow,
+            belt.x + belt.w * 0.5,
+            belt.y - 18
+          );
+          ctx.restore();
 
           // Animated moving tread chevrons
           ctx.save();
