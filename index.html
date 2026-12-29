@@ -707,6 +707,7 @@
         <div style="display:flex;gap:10px;pointer-events:auto;">
           <button class="menu-return-btn" id="backToMenuBtn" type="button">&larr; Main Menu</button>
           <button class="menu-return-btn" id="hintBtn" type="button">&#128161; Hint</button>
+          <button class="menu-return-btn" id="hudMuteBtn" type="button">&#128266; Sound</button>
         </div>
         <button class="relic-btn" id="pulseBtn" type="button">
           <span>&#9670;</span>
@@ -731,6 +732,7 @@
       const soundToggleBtn = document.getElementById("soundToggleBtn");
       const soundIcon = document.getElementById("soundIcon");
       const soundLabel = document.getElementById("soundLabel");
+      const hudMuteBtn = document.getElementById("hudMuteBtn");
       const backToMenuBtn = document.getElementById("backToMenuBtn");
       const hintBtn = document.getElementById("hintBtn");
       const shardCounter = document.getElementById("shardCounter");
@@ -907,26 +909,69 @@
 
       let soundEnabled = true;
       let audioCtx = null;
+      let musicGain = null;
+      let musicStarted = false;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+
+      // Soft procedural ambient cave music drone (Web Audio API)
+      function startCaveMusic() {
+        if (musicStarted || !soundEnabled) return;
+        try {
+          const ac = ensureAudio();
+          if (!ac) return;
+          musicGain = ac.createGain();
+          musicGain.gain.setValueAtTime(soundEnabled ? 0.035 : 0, ac.currentTime);
+          musicGain.connect(ac.destination);
+
+          // Warm subterranean chord drone (A2, E3, A3)
+          [110, 164.8, 220].forEach((freq, i) => {
+            const osc = ac.createOscillator();
+            osc.type = i === 0 ? "triangle" : "sine";
+            osc.frequency.setValueAtTime(freq, ac.currentTime);
+            const g = ac.createGain();
+            g.gain.setValueAtTime(i === 0 ? 0.55 : 0.22, ac.currentTime);
+            osc.connect(g);
+            g.connect(musicGain);
+            osc.start();
+          });
+          musicStarted = true;
+        } catch (_) {}
+      }
+
+      function syncSoundUI() {
+        soundToggleBtn.setAttribute("aria-pressed", String(soundEnabled));
+        soundIcon.innerHTML = soundEnabled ? "&#128266;" : "&#128263;";
+        soundLabel.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+        if (hudMuteBtn) hudMuteBtn.innerHTML = soundEnabled ? "&#128266; Sound" : "&#128263; Muted";
+        if (musicGain && audioCtx) {
+          musicGain.gain.setTargetAtTime(soundEnabled ? 0.035 : 0, audioCtx.currentTime, 0.15);
+        }
+      }
 
       function playChime(freq = 528, duration = 0.22) {
         if (!soundEnabled) return;
         try {
-          if (!audioCtx) {
-            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-            if (!AudioContextClass) return;
-            audioCtx = new AudioContextClass();
-          }
-          if (audioCtx.state === "suspended") audioCtx.resume();
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
+          const ac = ensureAudio();
+          if (!ac) return;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
           osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-          gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.frequency.setValueAtTime(freq, ac.currentTime);
+          gain.gain.setValueAtTime(0.08, ac.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
           osc.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(ac.destination);
           osc.start();
-          osc.stop(audioCtx.currentTime + duration);
+          osc.stop(ac.currentTime + duration);
         } catch (_) {
           // Ignore audio errors when autoplay is blocked
         }
@@ -3042,6 +3087,7 @@
         });
 
         startGameBtn.addEventListener("click", () => {
+          startCaveMusic();
           playChime(528, 0.28);
           state.pulseBoost = 0.9;
           state.inGame = true;
@@ -3097,11 +3143,23 @@
 
         soundToggleBtn.addEventListener("click", () => {
           soundEnabled = !soundEnabled;
-          soundToggleBtn.setAttribute("aria-pressed", String(soundEnabled));
-          soundIcon.innerHTML = soundEnabled ? "&#128266;" : "&#128263;";
-          soundLabel.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
-          if (soundEnabled) playChime(587, 0.16);
+          syncSoundUI();
+          if (soundEnabled) {
+            startCaveMusic();
+            playChime(587, 0.16);
+          }
         });
+
+        if (hudMuteBtn) {
+          hudMuteBtn.addEventListener("click", () => {
+            soundEnabled = !soundEnabled;
+            syncSoundUI();
+            if (soundEnabled) {
+              startCaveMusic();
+              playChime(587, 0.16);
+            }
+          });
+        }
 
         document.querySelectorAll("[data-close]").forEach((btn) => {
           btn.addEventListener("click", () => {
