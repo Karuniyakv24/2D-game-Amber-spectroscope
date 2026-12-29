@@ -654,19 +654,27 @@
 
         <div class="hud-meters">
           <div class="meter-group">
-            <span class="meter-label">Spectro Resonance</span>
-            <div class="meter-track"><div class="meter-fill"></div></div>
+            <span class="meter-label">Progress <strong id="shardCounter" style="color:#ffe184;margin-left:4px;">0 / 3</strong></span>
+            <div class="meter-track"><div class="meter-fill" id="progressFill" style="width:0%;animation:none;"></div></div>
           </div>
-          <div class="gem-counter" title="Amber Shards Discovered">
-            <span class="gem-icon"></span>
-            <span id="shardCounter">0 / 3</span>
+          <div class="gem-counter" title="Player Score">
+            <span id="scoreDisplay">SCORE: 0</span>
+          </div>
+          <div class="gem-counter" title="Lives Remaining">
+            <span id="livesDisplay" style="color:#ff8466;letter-spacing:2px;">&#9829;&#9829;&#9829;</span>
           </div>
           <div class="gem-counter" title="Spectroscope Node Activations">
             <span style="color:#ffd36b;font-size:0.75rem;">&#9670;</span>
             <span id="activationCounter">ACT: 0</span>
           </div>
-          <div class="gem-counter" id="timerBadge" title="Level Countdown Timer" style="display:none;color:#ffb36b;">
-            <span id="timerDisplay">45s</span>
+          <div class="gem-counter" id="timerBadge" title="Level Timer" style="color:#ffd36b;">
+            <span id="timerDisplay">0s</span>
+          </div>
+          <div class="gem-counter" title="Spectral Light Band Status" style="gap:5px;">
+            <span id="bandDotR" style="width:8px;height:8px;border-radius:50%;background:#ff4e48;opacity:0.25;"></span>
+            <span id="bandDotY" style="width:8px;height:8px;border-radius:50%;background:#ffde44;opacity:0.25;"></span>
+            <span id="bandDotG" style="width:8px;height:8px;border-radius:50%;background:#4ee880;opacity:0.25;"></span>
+            <span id="bandDotB" style="width:8px;height:8px;border-radius:50%;background:#52b2ff;opacity:0.25;"></span>
           </div>
         </div>
       </div>
@@ -700,14 +708,35 @@
       const soundLabel = document.getElementById("soundLabel");
       const backToMenuBtn = document.getElementById("backToMenuBtn");
       const shardCounter = document.getElementById("shardCounter");
+      const progressFill = document.getElementById("progressFill");
+      const scoreDisplay = document.getElementById("scoreDisplay");
+      const livesDisplay = document.getElementById("livesDisplay");
       const activationCounter = document.getElementById("activationCounter");
       const timerBadge = document.getElementById("timerBadge");
       const timerDisplay = document.getElementById("timerDisplay");
       const levelGuide = document.getElementById("levelGuide");
+      const bandDots = [
+        document.getElementById("bandDotR"),
+        document.getElementById("bandDotY"),
+        document.getElementById("bandDotG"),
+        document.getElementById("bandDotB"),
+      ];
       let currentLevel = 1;
       let spectroscopeActivations = 0;
       let beltReversalFlash = 0;
       let levelTimeLeft = 45;
+      let elapsedTime = 0;
+      let score = 0;
+      let lives = 3;
+
+      function updateHudExtras() {
+        if (scoreDisplay) scoreDisplay.textContent = `SCORE: ${score}`;
+        if (livesDisplay) livesDisplay.innerHTML = "&#9829;".repeat(Math.max(0, lives)) + "&#9825;".repeat(Math.max(0, 3 - lives));
+        const activeOpacity = state.spectroscopeActive ? "1" : "0.25";
+        bandDots.forEach((dot) => {
+          if (dot) dot.style.opacity = activeOpacity;
+        });
+      }
 
       function updateLevelGuide() {
         if (!levelGuide) return;
@@ -748,6 +777,8 @@
         state.doorOpenProgress = 0;
         spectroscopeActivations = 0;
         beltReversalFlash = 0;
+        elapsedTime = 0;
+        lives = 3;
         hardenedResin.length = 0;
         player.x = 340;
         player.y = PLAYER_GROUND_Y;
@@ -756,6 +787,8 @@
 
         if (activationCounter) activationCounter.textContent = "ACT: 0";
         if (shardCounter) shardCounter.textContent = "0 / 3";
+        if (progressFill) progressFill.style.width = "0%";
+        updateHudExtras();
 
         // Reset nodes
         for (const obj of interactives) {
@@ -789,8 +822,9 @@
 
         levelTimeLeft = 45;
         if (timerBadge) {
-          timerBadge.style.display = currentLevel === 4 ? "flex" : "none";
-          if (timerDisplay) timerDisplay.textContent = `${Math.ceil(levelTimeLeft)}s`;
+          timerBadge.style.display = "flex";
+          timerBadge.style.color = currentLevel === 4 ? "#ffb36b" : "#ffd36b";
+          if (timerDisplay) timerDisplay.textContent = currentLevel === 4 ? "45s" : "0s";
         }
 
         updateLevelGuide();
@@ -798,9 +832,11 @@
 
       function incrementActivations() {
         spectroscopeActivations += 1;
+        score += 10;
         if (activationCounter) {
           activationCounter.textContent = `ACT: ${spectroscopeActivations}`;
         }
+        updateHudExtras();
         // Level 1 disables reversals; Level 5 reverses every 2nd activation; others every 3rd
         const reversalInterval = currentLevel === 5 ? 2 : 3;
         if (currentLevel > 1 && spectroscopeActivations % reversalInterval === 0) {
@@ -1176,14 +1212,19 @@
         if (beltReversalFlash > 0) {
           beltReversalFlash = Math.max(0, beltReversalFlash - dt);
         }
-        // Countdown timer for Level 4 (Resin Rush)
-        if (state.inGame && currentLevel === 4 && !state.doorUnlocked) {
-          levelTimeLeft = Math.max(0, levelTimeLeft - dt);
-          if (timerDisplay) timerDisplay.textContent = `${Math.ceil(levelTimeLeft)}s`;
-          if (levelTimeLeft <= 0) {
-            playChime(170, 0.45);
-            resetLevelState();
-            if (levelGuide) levelGuide.textContent = "Time's up! Resin Rush reset — try again faster!";
+        // Timer update: countdown on Level 4, elapsed on other levels
+        if (state.inGame && !state.doorUnlocked) {
+          if (currentLevel === 4) {
+            levelTimeLeft = Math.max(0, levelTimeLeft - dt);
+            if (timerDisplay) timerDisplay.textContent = `${Math.ceil(levelTimeLeft)}s`;
+            if (levelTimeLeft <= 0) {
+              playChime(170, 0.45);
+              resetLevelState();
+              if (levelGuide) levelGuide.textContent = "Time's up! Resin Rush reset — try again faster!";
+            }
+          } else {
+            elapsedTime += dt;
+            if (timerDisplay) timerDisplay.textContent = `${Math.floor(elapsedTime)}s`;
           }
         }
         // Moving upper platform in Level 3 (Spectrum Maze)
@@ -1218,12 +1259,18 @@
               const hitY = d.y + d.r > player.y - 62 && d.y - d.r < player.y;
               if (hitX && hitY) {
                 playerHitTimer = 1.0;
+                lives = Math.max(0, lives - 1);
+                updateHudExtras();
                 player.vx = (player.x < d.x ? -1 : 1) * 240;
                 player.vy = -210;
                 player.onGround = false;
                 d.active = false;
                 d.timer = 1.6 + Math.random() * 1.1;
                 playChime(180, 0.28);
+                if (lives <= 0) {
+                  resetLevelState();
+                  if (levelGuide) levelGuide.textContent = "Out of lives! Level reset — watch the falling resin!";
+                }
                 continue;
               }
             }
@@ -2760,8 +2807,13 @@
                 state.pulseBoost = 0.9;
                 playChime(784, 0.35);
                 const count = elementalLocks.filter((l) => l.matched).length;
+                score += 100;
                 if (shardCounter) shardCounter.textContent = `${count} / ${elementalLocks.length}`;
+                if (progressFill) progressFill.style.width = `${Math.round((count / elementalLocks.length) * 100)}%`;
+                updateHudExtras();
                 if (count === elementalLocks.length && !state.doorUnlocked) {
+                  score += 250;
+                  updateHudExtras();
                   state.doorUnlocked = true;
                   state.pulseBoost = 1.2;
                   playChime(523, 0.25);
